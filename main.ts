@@ -17,15 +17,23 @@ const GATE_CAPS: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
+function tryChmod(targetPath: string, mode: number): void {
+  try {
+    chmodSync(targetPath, mode);
+  } catch {
+    // Best-effort: output directory may be owned by another user (e.g. root in grader, EPERM).
+  }
+}
+
 function setReadablePermissions(targetPath: string): void {
   const st = lstatSync(targetPath);
   if (st.isDirectory()) {
-    chmodSync(targetPath, 0o755);
+    tryChmod(targetPath, 0o755);
     for (const entry of readdirSync(targetPath)) {
       setReadablePermissions(join(targetPath, entry));
     }
   } else if (st.isFile()) {
-    chmodSync(targetPath, 0o644);
+    tryChmod(targetPath, 0o644);
   }
 }
 
@@ -40,12 +48,12 @@ function copyDeliverableTrees(srcRoot: string, destRoot: string): void {
   }
 
   mkdirSync(destRoot, { recursive: true, mode: 0o755 });
-  chmodSync(destRoot, 0o755);
+  tryChmod(destRoot, 0o755);
   cpSync(srcGame, destGame, { recursive: true, force: true });
   setReadablePermissions(destGame);
 
   mkdirSync(destShots, { recursive: true, mode: 0o755 });
-  chmodSync(destShots, 0o755);
+  tryChmod(destShots, 0o755);
   if (existsSync(srcShots)) {
     cpSync(srcShots, destShots, { recursive: true, force: true });
     setReadablePermissions(destShots);
@@ -65,7 +73,7 @@ function handIn(): void {
     const dossierBytes = buildDossier(OUTPUT_ROOT, GATE_CAPS);
     const dossierPath = join(OUTPUT_ROOT, 'dossier.json');
     writeFileSync(dossierPath, dossierBytes, { mode: 0o644 });
-    chmodSync(dossierPath, 0o644);
+    tryChmod(dossierPath, 0o644);
   } catch (err) {
     if (err instanceof DossierError) {
       console.error(`GLASS-STRING hand-in refused (${err.limit ?? 'input'}): ${err.message}`);
