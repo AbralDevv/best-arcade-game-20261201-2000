@@ -347,15 +347,20 @@ export function drawGlassStrings(ctx, state) {
   const k = state.kite;
   const snapped = k.snapTimer > 0;
   const wide = k.galeEdgeTimer > 0;
+  const surging = Boolean(state.stormSurge && state.stormSurge.active);
   const hasTarget = state.enemies.some((e) => e.onString) || (state.boss && state.boss.onString);
 
   for (let i = 0; i < state.strings.length; i += 1) {
     const seg = state.strings[i];
     ctx.save();
     if (snapped) {
-      // Blazing razor-gold glass blade!
-      const glowW = wide ? 30 : 18;
-      ctx.strokeStyle = wide ? 'rgba(27, 198, 126, 0.36)' : 'rgba(255, 208, 56, 0.45)';
+      // Blazing razor-gold / storm-electric glass blade!
+      const glowW = wide ? 32 : 20;
+      ctx.strokeStyle = surging
+        ? 'rgba(76, 214, 255, 0.44)'
+        : wide
+          ? 'rgba(27, 198, 126, 0.36)'
+          : 'rgba(255, 208, 56, 0.45)';
       ctx.lineWidth = glowW;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -370,7 +375,7 @@ export function drawGlassStrings(ctx, state) {
       ctx.lineTo(seg.bx, seg.by);
       ctx.stroke();
 
-      ctx.strokeStyle = wide ? '#7cf7b8' : COLORS.stringSnap;
+      ctx.strokeStyle = surging ? COLORS.surgeCyan : wide ? '#7cf7b8' : COLORS.stringSnap;
       ctx.lineWidth = wide ? 7 : 5;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
@@ -378,25 +383,25 @@ export function drawGlassStrings(ctx, state) {
       ctx.stroke();
 
       ctx.strokeStyle = COLORS.stringCore;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
       ctx.lineTo(seg.bx, seg.by);
       ctx.stroke();
     } else {
-      // Slightly taut curved kite string; gleams gold whenever a rook crosses the line!
+      // Slightly taut curved kite string; gleams gold/cyan whenever a rook crosses or Storm Surge charges it!
       const midX = (seg.ax + seg.bx) * 0.5 + (k.vx * -0.025);
       const midY = (seg.ay + seg.by) * 0.5 + 16;
 
       ctx.strokeStyle = COLORS.ink;
-      ctx.lineWidth = hasTarget ? 6 : 4.5;
+      ctx.lineWidth = hasTarget || surging ? 6 : 4.5;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
       ctx.quadraticCurveTo(midX, midY, seg.bx, seg.by);
       ctx.stroke();
 
-      ctx.strokeStyle = hasTarget ? COLORS.stringSnap : COLORS.stringIdle;
-      ctx.lineWidth = hasTarget ? 3.2 : 2.2;
+      ctx.strokeStyle = surging ? COLORS.surgeCyan : hasTarget ? COLORS.stringSnap : COLORS.stringIdle;
+      ctx.lineWidth = hasTarget || surging ? 3.2 : 2.2;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
       ctx.quadraticCurveTo(midX, midY, seg.bx, seg.by);
@@ -535,7 +540,7 @@ export function drawPlayerKite(ctx, kite, elapsed) {
   ctx.restore();
 }
 
-export function drawRook(ctx, enemy, elapsed) {
+export function drawRook(ctx, enemy, elapsed, showTags = true) {
   const spec = ROOK_ARCHETYPES[enemy.type];
   const flap = Math.sin(enemy.phase * 1.4) * 7;
 
@@ -552,13 +557,47 @@ export function drawRook(ctx, enemy, elapsed) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Pulsing lock-on diamond around telegraphing striker.
+    // Pulsing lock-on ring around telegraphing striker.
     const ringR = enemy.radius + 14 - t.progress * 8;
     ctx.strokeStyle = '#ff4d2e';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(enemy.x, enemy.y, ringR, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Compact clamped warning tag above striker during live play (hidden behind Game Over / Title overlays).
+    if (showTags) {
+      const tagText = enemy.type === 'saw_shrike' ? 'CROSS-SLASH!' : 'DIVE LOCK!';
+      ctx.font = `900 11px ${UI_FONT}`;
+      const tagW = Math.ceil(ctx.measureText(tagText).width) + 14;
+      const tagH = 19;
+      const tagX = Math.max(12, Math.min(STAGE.width - tagW - 12, enemy.x - tagW * 0.5));
+      const tagY = Math.max(STAGE.hudHeight + 44, Math.min(STAGE.parapetY - tagH - 12, enemy.y - enemy.radius - 30));
+      ctx.fillStyle = '#b81d18';
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tagX, tagY, tagW, tagH, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = COLORS.parchment;
+      ctx.fillText(tagText, tagX + tagW * 0.5, tagY + tagH * 0.5 + 0.5);
+    }
+    ctx.restore();
+  }
+
+  // Subtle amber blast-ring indicator around armoured Lantern Bombers so their threat zone reads instantly.
+  if (enemy.type === 'lantern_bomber') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(242, 159, 46, 0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(enemy.x, enemy.y, enemy.radius + 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
   }
 
@@ -789,6 +828,24 @@ export function drawAlbatrossBoss(ctx, boss, elapsed) {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+    // Crisp clamped boss volley warning pill directly beneath emitter arc.
+    const vText = `FEATHER VOLLEY (${count})`;
+    ctx.font = `900 12px ${UI_FONT}`;
+    const vw = Math.ceil(ctx.measureText(vText).width) + 16;
+    const vh = 20;
+    const vx = Math.max(14, Math.min(STAGE.width - vw - 14, boss.x - vw * 0.5));
+    const vy = Math.min(STAGE.parapetY - vh - 12, boss.y + 52);
+    ctx.fillStyle = 'rgba(184, 29, 24, 0.94)';
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(vx, vy, vw, vh, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.parchment;
+    ctx.fillText(vText, vx + vw * 0.5, vy + vh * 0.5 + 0.5);
     ctx.restore();
   }
 
@@ -993,15 +1050,32 @@ export function drawWindCrest(ctx, crest, elapsed) {
     ctx.stroke();
   }
 
-  // Readable pill label below medallion.
-  ctx.font = `800 12px ${UI_FONT}`;
+  ctx.restore();
+}
+
+export function drawWindCrestLabel(ctx, crest, elapsed) {
+  const bobY = crest.y + Math.sin(elapsed * 5 + crest.phase) * 4;
+  ctx.save();
+  ctx.font = `900 12px ${UI_FONT}`;
+  const textW = Math.ceil(ctx.measureText(crest.name).width);
+  const pillW = textW + 16;
+  const pillH = 20;
+  // Strictly clamp pill inside safe screen bounds so labels NEVER clip at viewport edges!
+  const px = Math.max(14, Math.min(STAGE.width - pillW - 14, crest.x - pillW * 0.5));
+  const py = Math.max(STAGE.hudHeight + 48, Math.min(STAGE.parapetY - pillH - 10, bobY + 23));
+
+  ctx.fillStyle = 'rgba(22, 31, 42, 0.94)';
+  ctx.strokeStyle = crest.color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(px, py, pillW, pillH, 5);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = COLORS.ink;
-  ctx.strokeText(crest.name, 0, 23);
+  ctx.textBaseline = 'middle';
   ctx.fillStyle = COLORS.parchment;
-  ctx.fillText(crest.name, 0, 23);
+  ctx.fillText(crest.name, px + pillW * 0.5, py + pillH * 0.5 + 0.5);
   ctx.restore();
 }
 

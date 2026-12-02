@@ -30,218 +30,283 @@ function advanceFrames(sim, frames, driver) {
 
 /**
  * Stages one of 4 authentic deterministic gameplay scenes:
- * - cover:    Wave 4 live arcade battle, x6 Graze, active Gale-Edge, rooks draped & sheared, full HUD
- * - shear:    Wave 7 Copper Squall, Twin-Reel Storm-Anchor V-string executing a Quad Shear + Feat toast
- * - boss:     Wave 9 Storm Twilight vs The Iron Albatross with feathered fan telegraph & Wing-Hinge shear
- * - gameover: Wave 9 Game Over ledger showing Final Score, stats, exact impact marker & CAUSE OF LOSS
+ * - cover:    Wave 5 high-density daylight action, 5 rook types, 4x QUAD SHEAR banner + formula, x8 Graze, full HUD
+ * - shear:    Wave 7 Copper Squall, Twin-Reel Storm-Anchor V-String 5x PENTA SHEAR + 5 rook types + Feat toast
+ * - surge:    Wave 9 Storm Surge x2 Overdrive + Iron Albatross Phase 2 boss, rain, lightning bolts, 7-ray volley telegraph
+ * - gameover: Wave 9 Storm Surge Game Over ledger with giant Final Score, stats, impact marker & explicit CAUSE OF LOSS
  */
 export function stageShowcaseScene(shotName, sim) {
   sim.reset();
   const st = sim.state;
 
   if (shotName === 'cover') {
-    // Advance real Wave 1-3 play briefly via autopilot, then stage live Wave 4 Iron Squall action!
-    sim.configureWave(4);
+    // Wave 5 Shear Hunters: Dense daylight harbour spectacle, 4x QUAD SHEAR + 5 distinct rook types visible!
+    sim.configureWave(5);
     st.waveBannerTimer = 0;
-    st.score = 18450;
-    st.waveCleared = 8;
-    st.waveSpawned = 10;
+    st.score = 104600;
+    st.waveCleared = 14;
+    st.waveSpawned = 18;
     st.lives = 2;
-    st.rooksSheared = 39;
-    st.totalGrazes = 16;
-    st.noHitGrazes = 6;
-    st.bestSingleShear = 3;
-    st.dartsCut = 4;
-    st.grazePips = 11;
-    st.multiplier = 6;
-    st.multiplierLabel = 'GALE';
-    st.multiplierTimer = 4.1;
-    st.maxMultiplier = 6;
-    st.kite.x = 760;
-    st.kite.y = 290;
-    st.reel.x = 460;
-    st.kite.galeEdgeTimer = 6.4;
-    st.kite.tension = 88;
-    sim.refreshFeats();
-    st.featToast = null;
-
-    // Spawn authentic Wave 4 actors positioned around our diagonal kite string for live play steps.
-    sim.spawnRook('iron_rook', { x: 565, y: 475 });
-    sim.spawnRook('iron_rook', { x: 642, y: 398 });
-    sim.spawnRook('talon_diver', { x: 895, y: 185 });
-    const diver = st.enemies[st.enemies.length - 1];
-    diver.aiState = 'telegraph';
-    diver.aiTimer = 0.34;
-    diver.telegraph = { ux: -0.45, uy: 0.89, progress: 0.55 };
-    sim.spawnRook('cinder_gull', { x: 320, y: 196 });
-    sim.spawnRook('talon_diver', { x: 455, y: 270 });
-    const diver2 = st.enemies[st.enemies.length - 1];
-    diver2.aiState = 'dive';
-    diver2.vx = 180;
-    diver2.vy = 320;
-    sim.spawnRook('iron_rook', { x: 1015, y: 360 });
-    sim.spawnProjectile(340, 295, 55, 180, 'ember', 'CINDER GULL');
-    sim.spawnProjectile(695, 250, -35, 195, 'ember', 'CINDER GULL');
-    sim.spawnCrest(1045, 238, 'storm_anchor');
-    sim.spawnRibbon(590, 445);
-    sim.spawnRibbon(655, 360);
-
-    // Run 8 real simulation frames, grazing & firing an authentic Snap-Shear on frame 6!
-    advanceFrames(sim, 8, (s, frame) => {
-      if (frame === 5) {
-        s.kite.x = 772;
-        s.kite.y = 282;
-        s.reel.x = 468;
-        sim.rebuildStrings();
-      }
-      return steerAutopilot(s, 780, 276, frame === 6);
-    });
-    // Ensure live incoming threats + golden graze flash remain vividly legible in the cover frame!
-    sim.spawnRook('iron_rook', { x: 585, y: 468 });
-    sim.spawnRook('saw_shrike', { x: 960, y: 445 });
-    st.kite.grazeFlash = 0.22;
-    sim.addCallout('GRAZE x6 +300', 798, 224, COLORS.gold, 22, 0.9);
-    sim.step(FIXED_DT, steerAutopilot(st, 785, 274, false), false);
-    st.hitStop = 0;
-    return { view: VIEW_PLAY, best: 32400 };
-  }
-
-  if (shotName === 'shear') {
-    // Wave 7 Copper Squall: Twin-Reel Storm-Anchor V-String slicing 4 rooks in one QUAD SHEAR!
-    sim.configureWave(7);
-    st.waveBannerTimer = 0;
-    st.score = 39200;
-    st.waveCleared = 15;
-    st.waveSpawned = 19;
-    st.lives = 3;
-    st.rooksSheared = 64;
-    st.totalGrazes = 28;
+    st.rooksSheared = 68;
+    st.totalGrazes = 32;
     st.noHitGrazes = 9;
     st.bestSingleShear = 3;
-    st.dartsCut = 6;
+    st.dartsCut = 7;
     st.grazePips = 15;
     st.multiplier = 8;
     st.multiplierLabel = 'TEMPEST';
-    st.multiplierTimer = 4.4;
+    st.multiplierTimer = 4.3;
     st.maxMultiplier = 8;
-    st.kite.x = 640;
-    st.kite.y = 248;
-    st.reel.x = 640;
-    st.kite.stormAnchorTimer = 7.8;
-    st.kite.shieldActive = true;
+    st.kite.x = 768;
+    st.kite.y = 286;
+    st.reel.x = 422;
+    st.kite.galeEdgeTimer = 6.4;
     st.kite.tension = 96;
     sim.refreshFeats();
     st.featToast = null;
 
-    // Place 4 rooks along both arms of the V-shaped Twin Glass String, plus escort threats!
-    sim.spawnRook('saw_shrike', { x: 558, y: 448 });
-    sim.spawnRook('iron_rook', { x: 602, y: 342 });
-    sim.spawnRook('saw_shrike', { x: 722, y: 445 });
-    sim.spawnRook('lantern_bomber', { x: 678, y: 348 });
-    sim.spawnRook('talon_diver', { x: 280, y: 175 });
-    const d1 = st.enemies[st.enemies.length - 1];
-    d1.aiState = 'telegraph';
-    d1.aiTimer = 0.36;
-    d1.telegraph = { ux: 0.62, uy: 0.78, progress: 0.52 };
-    sim.spawnRook('cinder_gull', { x: 990, y: 180 });
-    sim.spawnProjectile(940, 290, -60, 175, 'ember', 'CINDER GULL');
-    sim.spawnCrest(315, 365, 'wind_lull');
+    // 4 varied rooks lined cleanly along our diagonal glass string for an authentic 4x QUAD SHEAR!
+    sim.spawnRook('iron_rook', { x: 492, y: 562 });
+    sim.spawnRook('saw_shrike', { x: 565, y: 486 });
+    sim.spawnRook('talon_diver', { x: 642, y: 406 });
+    sim.spawnRook('lantern_bomber', { x: 705, y: 342 });
+
+    // Dense surrounding harbour sky featuring ALL 5 distinct rook silhouettes & clear telegraphs!
+    sim.spawnRook('talon_diver', { x: 965, y: 215 });
+    const diverA = st.enemies[st.enemies.length - 1];
+    diverA.aiState = 'telegraph';
+    diverA.aiTimer = 0.36;
+    diverA.telegraph = { ux: -0.42, uy: 0.91, progress: 0.56 };
+
+    sim.spawnRook('cinder_gull', { x: 245, y: 205 });
+    sim.spawnRook('cinder_gull', { x: 1095, y: 190 });
+    sim.spawnRook('iron_rook', { x: 175, y: 315 });
+    sim.spawnRook('iron_rook', { x: 355, y: 295 });
+    sim.spawnRook('lantern_bomber', { x: 230, y: 430 });
+    sim.spawnRook('saw_shrike', { x: 1055, y: 430 });
+    const shrikeA = st.enemies[st.enemies.length - 1];
+    shrikeA.aiState = 'telegraph';
+    shrikeA.aiTimer = 0.34;
+    shrikeA.telegraph = { ux: -0.84, uy: -0.54, progress: 0.48 };
+    sim.spawnRook('storm_harrier', { x: 905, y: 485 });
+
+    // Readable crimson ember-nuts falling across open sky.
+    sim.spawnProjectile(262, 272, 42, 175, 'ember', 'CINDER GULL');
+    sim.spawnProjectile(388, 355, 65, 165, 'ember', 'CINDER GULL');
+    sim.spawnProjectile(715, 250, -35, 185, 'ember', 'CINDER GULL');
+
+    // Cleanly positioned Wind-Crest medallion well clear of string, sun, bursts, and edges.
+    sim.spawnCrest(1148, 315, 'storm_anchor');
+    sim.spawnRibbon(535, 520);
+    sim.spawnRibbon(615, 435);
+    sim.spawnRibbon(685, 365);
 
     sim.rebuildStrings();
-    // Execute authentic Snap-Shear on frame 3 so QUAD SHEAR + Twin-Reel Ace + starbursts fire natively!
-    advanceFrames(sim, 4, (s, frame) => steerAutopilot(s, 640, 248, frame === 2));
+    // Step 8 real frames, executing authentic Snap-Shear on frame 6 for real 4x QUAD SHEAR!
+    advanceFrames(sim, 8, (s, frame) => {
+      if (frame === 5) {
+        s.kite.x = 776;
+        s.kite.y = 278;
+        s.reel.x = 430;
+        sim.rebuildStrings();
+      }
+      return steerAutopilot(s, 780, 274, frame === 6);
+    });
+    // Keep dense incoming pack + nearest threat crisp around the kite after the quad cut!
+    sim.spawnRook('saw_shrike', { x: 892, y: 348 });
+    const nearShrike = st.enemies[st.enemies.length - 1];
+    nearShrike.aiState = 'enter';
+    sim.spawnRook('iron_rook', { x: 405, y: 465 });
+    // Keep one clean open-sky STORM-ANCHOR medallion well away from bursts and rooks!
+    st.crests = st.crests.filter((c) => c.x > 1060);
+    if (st.crests.length === 0) sim.spawnCrest(1148, 315, 'storm_anchor');
+    // Remove stacked graze callouts and keep one crisp graze callout clear of the Quad Shear banner.
+    st.callouts = st.callouts.filter((c) => !c.text.startsWith('GRAZE x'));
+    st.kite.grazeFlash = 0.22;
+    sim.addCallout('GRAZE x8 +400', 672, 232, COLORS.gold, 21, 0.9);
+    sim.step(FIXED_DT, steerAutopilot(st, 784, 272, false), false);
     st.hitStop = 0;
-    // Keep two incoming threats clearly visible beside the quad-shear explosion.
-    sim.spawnRook('lantern_bomber', { x: 970, y: 350 });
-    sim.spawnRook('storm_harrier', { x: 270, y: 430 });
-    sim.step(FIXED_DT, steerAutopilot(st, 640, 248, false), false);
-    return { view: VIEW_PLAY, best: 52800 };
+    return { view: VIEW_PLAY, best: 162500 };
   }
 
-  if (shotName === 'boss') {
-    // Wave 9 Lighthouse Gale: Dramatic night-storm battle against THE IRON ALBATROSS!
-    sim.configureWave(9);
+  if (shotName === 'shear') {
+    // Wave 7 Copper Squall: Twin-Reel Storm-Anchor V-String executing a massive 5x PENTA SHEAR!
+    sim.configureWave(7);
     st.waveBannerTimer = 0;
-    st.score = 54860;
-    st.waveCleared = 14;
-    st.waveSpawned = 14;
-    st.lives = 2;
-    st.rooksSheared = 81;
-    st.totalGrazes = 34;
-    st.noHitGrazes = 7;
-    st.bestSingleShear = 4;
+    st.score = 128400;
+    st.waveCleared = 18;
+    st.waveSpawned = 24;
+    st.lives = 3;
+    st.rooksSheared = 82;
+    st.totalGrazes = 36;
+    st.noHitGrazes = 11;
+    st.bestSingleShear = 3;
     st.dartsCut = 9;
-    st.twinMultiShears = 2;
-    st.grazePips = 14;
+    st.grazePips = 16;
     st.multiplier = 8;
     st.multiplierLabel = 'TEMPEST';
-    st.multiplierTimer = 4.2;
+    st.multiplierTimer = 4.5;
     st.maxMultiplier = 8;
-    st.kite.x = 815;
-    st.kite.y = 262;
-    st.reel.x = 495;
-    st.kite.galeEdgeTimer = 5.2;
-    st.kite.tension = 92;
+    st.kite.x = 640;
+    st.kite.y = 264;
+    st.reel.x = 640;
+    st.kite.stormAnchorTimer = 7.9;
+    st.kite.shieldActive = true;
+    st.kite.tension = 98;
     sim.refreshFeats();
     st.featToast = null;
 
+    // 5 rooks draped across BOTH arms of the Twin-Reel V-String for an authentic 5x PENTA SHEAR!
+    sim.spawnRook('saw_shrike', { x: 525, y: 526 });
+    sim.spawnRook('iron_rook', { x: 572, y: 422 });
+    sim.spawnRook('talon_diver', { x: 608, y: 338 });
+    sim.spawnRook('saw_shrike', { x: 752, y: 522 });
+    sim.spawnRook('lantern_bomber', { x: 696, y: 392 });
+
+    // Rich surrounding multi-type formation so 5 distinct rook types remain on screen!
+    sim.spawnRook('talon_diver', { x: 255, y: 205 });
+    const d1 = st.enemies[st.enemies.length - 1];
+    d1.aiState = 'telegraph';
+    d1.aiTimer = 0.36;
+    d1.telegraph = { ux: 0.56, uy: 0.83, progress: 0.54 };
+
+    sim.spawnRook('cinder_gull', { x: 1020, y: 215 });
+    sim.spawnRook('lantern_bomber', { x: 1035, y: 365 });
+    sim.spawnRook('storm_harrier', { x: 215, y: 345 });
+    sim.spawnRook('iron_rook', { x: 350, y: 470 });
+    sim.spawnRook('saw_shrike', { x: 925, y: 485 });
+    const s2 = st.enemies[st.enemies.length - 1];
+    s2.aiState = 'telegraph';
+    s2.aiTimer = 0.35;
+    s2.telegraph = { ux: -0.78, uy: -0.62, progress: 0.45 };
+
+    sim.spawnProjectile(975, 295, -55, 175, 'ember', 'CINDER GULL');
+    sim.spawnProjectile(1085, 290, 28, 185, 'ember', 'CINDER GULL');
+    // Place Wind-Crest cleanly in open left sky — zero chance of overlapping V-string bursts!
+    sim.spawnCrest(168, 468, 'wind_lull');
+
+    sim.rebuildStrings();
+    // Execute authentic Snap-Shear on frame 2 -> 5x PENTA SHEAR + Twin-Reel Ace + Quad Harvest!
+    advanceFrames(sim, 4, (s, frame) => steerAutopilot(s, 640, 264, frame === 2));
+    st.hitStop = 0;
+    // Keep only cleanly separated open-sky crests (never on top of V-string explosions).
+    st.crests = st.crests.filter((c) => c.x < 360 || c.x > 940);
+    if (st.crests.length === 0) sim.spawnCrest(168, 468, 'wind_lull');
+    sim.spawnRook('lantern_bomber', { x: 360, y: 345 });
+    sim.spawnRook('storm_harrier', { x: 860, y: 318 });
+    sim.step(FIXED_DT, steerAutopilot(st, 640, 264, false), false);
+    return { view: VIEW_PLAY, best: 196800 };
+  }
+
+  if (shotName === 'surge' || shotName === 'boss') {
+    // Wave 9 STORM SURGE x2 OVERDRIVE + THE IRON ALBATROSS BOSS (Phase 2 Enraged)!
+    // Dramatic dark storm-indigo sky, slanted rain sheets, twin woodblock lightning bolts,
+    // electric x16 multiplier, boss 7-ray volley telegraph, and 3+ distinct escort rook types!
+    sim.configureWave(9);
+    st.waveBannerTimer = 0;
+    st.score = 186400;
+    st.waveCleared = 18;
+    st.waveSpawned = 18;
+    st.lives = 2;
+    st.rooksSheared = 104;
+    st.totalGrazes = 46;
+    st.noHitGrazes = 10;
+    st.bestSingleShear = 5;
+    st.dartsCut = 12;
+    st.twinMultiShears = 3;
+    st.grazePips = 16;
+    st.multiplier = 8;
+    st.multiplierLabel = 'TEMPEST';
+    st.multiplierTimer = 4.4;
+    st.maxMultiplier = 8;
+    st.kite.x = 815;
+    st.kite.y = 266;
+    st.reel.x = 495;
+    st.kite.galeEdgeTimer = 5.4;
+    st.kite.tension = 96;
+    sim.refreshFeats();
+    st.featToast = null;
+
+    // Activate Storm Surge Overdrive with dramatic lightning bolts framing the boss battle!
+    sim.triggerStormSurge(8.4, false);
+    st.stormSurge.bolts.length = 0;
+    sim.spawnSurgeBolt(218);
+    sim.spawnSurgeBolt(1078);
+    st.stormSurge.flashAlpha = 0.08;
+
     sim.spawnBoss('albatross');
     st.boss.x = 635;
-    st.boss.y = 216;
-    st.boss.hp = 104;
+    st.boss.y = 224;
+    st.boss.hp = 82; // Phase 2/2 Enraged (~46% HP -> drops to ~30% on wing-hinge shear!)
     st.boss.aiState = 'telegraph_volley';
     st.boss.aiTimer = 0.28;
-    st.boss.telegraphArc = { centerAngle: Math.PI * 0.52, spread: 1.12, progress: 0.65 };
+    st.boss.telegraphArc = { centerAngle: Math.PI * 0.52, spread: 1.15, progress: 0.65 };
     st.callouts.length = 0;
 
-    // Existing crimson feather fan already weaving past our kite!
-    const angles = [1.02, 1.24, 1.48, 1.72, 1.96, 2.18];
+    // Crimson feather volley fan weaving across the storm sky!
+    const angles = [1.0, 1.22, 1.44, 1.66, 1.88, 2.1, 2.28];
     for (let i = 0; i < angles.length; i += 1) {
       const a = angles[i];
       sim.spawnProjectile(
-        st.boss.x + Math.cos(a) * 185,
-        st.boss.y + 22 + Math.sin(a) * 185,
-        Math.cos(a) * 260,
-        Math.sin(a) * 260,
+        st.boss.x + Math.cos(a) * 195,
+        st.boss.y + 24 + Math.sin(a) * 195,
+        Math.cos(a) * 255,
+        Math.sin(a) * 255,
         'feather',
         st.boss.name,
       );
     }
-    sim.spawnRook('storm_harrier', { x: 255, y: 315 });
-    sim.spawnRook('saw_shrike', { x: 1035, y: 345 });
-    sim.spawnCrest(290, 465, 'silk_shield');
 
-    // Position diagonal string cleanly across the boss's right wing-hinge while kite stays clear of the fuselage!
+    // 4 varied escort rooks across 4 distinct archetypes so variety is undeniable even in boss shot!
+    sim.spawnRook('storm_harrier', { x: 255, y: 325 });
+    sim.spawnRook('talon_diver', { x: 385, y: 215 });
+    const td = st.enemies[st.enemies.length - 1];
+    td.aiState = 'telegraph';
+    td.aiTimer = 0.34;
+    td.telegraph = { ux: 0.48, uy: 0.88, progress: 0.52 };
+    sim.spawnRook('saw_shrike', { x: 1015, y: 345 });
+    sim.spawnRook('lantern_bomber', { x: 965, y: 478 });
+    sim.spawnCrest(176, 488, 'silk_shield');
+
+    // Position electric-cyan string across the boss's right wing-hinge & feather fan!
     advanceFrames(sim, 6, (s, frame) => {
       if (frame === 3) {
-        s.kite.x = 790;
-        s.kite.y = 195;
-        s.reel.x = 530;
+        s.kite.x = 758;
+        s.kite.y = 216;
+        s.reel.x = 515;
         sim.rebuildStrings();
       }
-      return steerAutopilot(s, 790, 195, frame === 4);
+      return steerAutopilot(s, 758, 216, frame === 4);
     });
     st.hitStop = 0;
-    st.kite.grazeFlash = 0.22;
-    sim.addCallout('GRAZE x8 +400', 875, 290, COLORS.gold, 22, 0.85);
-    return { view: VIEW_PLAY, best: 64920 };
+    st.kite.grazeFlash = 0.24;
+    // Keep lightning bolts bright & vivid in the captured frame!
+    if (st.stormSurge.bolts.length < 2) {
+      st.stormSurge.bolts.length = 0;
+      sim.spawnSurgeBolt(218);
+      sim.spawnSurgeBolt(1078);
+    }
+    st.stormSurge.flashAlpha = 0.08;
+    st.callouts = st.callouts.filter((c) => !c.text.startsWith('GRAZE x'));
+    sim.addCallout('GRAZE x16 +800', 882, 206, COLORS.surgeGold, 21, 0.85);
+    return { view: VIEW_PLAY, best: 215000 };
   }
 
-  // Default / 'gameover': Authentic Wave 9 defeat with clear CAUSE OF LOSS & final score ledger!
+  // Default / 'gameover': Authentic Wave 9 Storm Surge defeat with giant Final Score & CAUSE OF LOSS!
   sim.configureWave(9);
   st.waveBannerTimer = 0;
-  st.score = 64920;
-  st.waveCleared = 14;
-  st.waveSpawned = 14;
+  st.score = 248960;
+  st.waveCleared = 18;
+  st.waveSpawned = 18;
   st.lives = 1;
-  st.rooksSheared = 87;
-  st.totalGrazes = 39;
-  st.noHitGrazes = 8;
-  st.bestSingleShear = 4;
-  st.dartsCut = 11;
-  st.twinMultiShears = 2;
+  st.rooksSheared = 118;
+  st.totalGrazes = 52;
+  st.noHitGrazes = 10;
+  st.bestSingleShear = 5;
+  st.dartsCut = 14;
+  st.twinMultiShears = 3;
   st.bossesDefeated = 1;
-  st.grazePips = 14;
+  st.grazePips = 16;
   st.multiplier = 8;
   st.multiplierLabel = 'TEMPEST';
   st.maxMultiplier = 8;
@@ -252,6 +317,11 @@ export function stageShowcaseScene(shotName, sim) {
   st.kite.shieldActive = false;
   sim.refreshFeats();
   st.featToast = null;
+
+  sim.triggerStormSurge(6.2, false);
+  st.stormSurge.bolts.length = 0;
+  sim.spawnSurgeBolt(185);
+  st.stormSurge.flashAlpha = 0.04;
 
   sim.spawnBoss('albatross');
   st.boss.x = 645;

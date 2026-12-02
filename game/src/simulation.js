@@ -11,6 +11,16 @@ import {
   STAGE,
 } from './constants.js';
 import { createFeatTracker, FEAT_CATALOG } from './feats.js';
+import {
+  activateStormSurge,
+  addStormSurgeCharge,
+  createStormSurgeState,
+  spawnSurgeBolt,
+  STORM_SURGE_DURATION,
+  STORM_SURGE_MULTIPLIER,
+  STORM_SURGE_TENSION_BOOST,
+  updateStormSurge,
+} from './storm-surge.js';
 import { ALBATROSS_CONFIG, CREST_CATALOG, CREST_ORDER, getWaveSpec, ROOK_ARCHETYPES } from './waves.js';
 
 export const EVENT_SNAP = 1;
@@ -22,6 +32,7 @@ export const EVENT_HIT = 32;
 export const EVENT_WAVE = 64;
 export const EVENT_BOSS = 128;
 export const EVENT_OVER = 256;
+export const EVENT_SURGE = 512;
 
 function clamp(value, min, max) {
   return value < min ? min : value > max ? max : value;
@@ -86,6 +97,8 @@ export function createSimulation(rng) {
     crestDropCounter: 0,
     deathCause: null,
     lastHitBanner: null,
+    shearBanner: null,
+    stormSurge: createStormSurgeState(),
     kite: {
       x: STAGE.width * 0.5,
       y: STAGE.height * 0.48,
@@ -142,14 +155,23 @@ export function createSimulation(rng) {
     }
   }
 
+  function effectiveScoreMult() {
+    return state.multiplier * (state.stormSurge.active ? STORM_SURGE_MULTIPLIER : 1);
+  }
+
   function configureWave(waveNumber) {
     state.wave = waveNumber;
     state.waveSpec = getWaveSpec(waveNumber);
     state.waveCleared = 0;
     state.waveSpawned = 0;
     state.waveBannerTimer = 2.1;
-    state.spawnTimer = 0.55;
+    state.spawnTimer = 0.42;
     state.boss = null;
+    if (state.waveSpec.isStormSurge) {
+      activateStormSurge(state, 18, true, rng);
+    } else if (state.stormSurge.waveForced) {
+      state.stormSurge = createStormSurgeState();
+    }
   }
 
   function reset() {
@@ -177,6 +199,8 @@ export function createSimulation(rng) {
     state.crestDropCounter = 0;
     state.deathCause = null;
     state.lastHitBanner = null;
+    state.shearBanner = null;
+    state.stormSurge = createStormSurgeState();
     state.enemies.length = 0;
     state.projectiles.length = 0;
     state.ribbons.length = 0;
@@ -212,8 +236,9 @@ export function createSimulation(rng) {
   }
 
   function addCallout(text, x, y, color, size = 22, ttl = 0.95) {
+    const minY = state.shearBanner ? STAGE.hudHeight + 124 : STAGE.hudHeight + 52;
     let cx = clamp(x, 150, STAGE.width - 150);
-    let cy = clamp(y, STAGE.hudHeight + 48, STAGE.parapetY - 30);
+    let cy = clamp(y, minY, STAGE.parapetY - 30);
     for (let attempt = 0; attempt < 5; attempt += 1) {
       let overlaps = false;
       for (let i = 0; i < state.callouts.length; i += 1) {
@@ -224,7 +249,7 @@ export function createSimulation(rng) {
         }
       }
       if (!overlaps) break;
-      cy = clamp(cy - 36, STAGE.hudHeight + 48, STAGE.parapetY - 30);
+      cy = clamp(cy + 36, minY, STAGE.parapetY - 30);
     }
     state.callouts.push({
       text,
@@ -279,9 +304,9 @@ export function createSimulation(rng) {
       name: spec.name,
       shortText: spec.shortText,
       color: spec.color,
-      x: clamp(x, 110, STAGE.width - 110),
-      y: clamp(y, STAGE.playMinY + 30, STAGE.playMaxY - 80),
-      vy: 42,
+      x: clamp(x, 128, STAGE.width - 128),
+      y: clamp(y, STAGE.playMinY + 46, STAGE.playMaxY - 96),
+      vy: 38,
       phase: rng.range(0, Math.PI * 2),
       ttl: 11.0,
     });
@@ -420,13 +445,20 @@ export function createSimulation(rng) {
     state.multiplierLabel = tier.label;
     state.multiplierTimer = MULTIPLIER_DECAY_SECONDS;
     if (state.multiplier > state.maxMultiplier) state.maxMultiplier = state.multiplier;
-    const pts = GRAZE_BASE_POINTS * state.multiplier;
+    const mult = effectiveScoreMult();
+    const pts = GRAZE_BASE_POINTS * mult;
     state.score += pts;
     state.kite.tension = Math.min(KITE_TUNING.maxTension, state.kite.tension + KITE_TUNING.grazeTensionBonus);
     state.kite.grazeFlash = 0.24;
+    const surged = addStormSurgeCharge(state, 9, rng);
     emitParticles((x + state.kite.x) * 0.5, (y + state.kite.y) * 0.5, COLORS.gold, 8, 90, 210, 'spark');
-    addCallout(`GRAZE x${state.multiplier} +${pts}`, state.kite.x, state.kite.y - 34, COLORS.gold, 20, 0.72);
+    // Coalesce rapid graze callouts so stacked text never crowds the combo banner.
+    for (let i = state.callouts.length - 1; i >= 0; i -= 1) {
+      if (state.callouts[i].text.startsWith('GRAZE x')) state.callouts.splice(i, 1);
+    }
+    addCallout(`GRAZE x${mult} +${pts}`, state.kite.x, state.kite.y - 42, COLORS.gold, 20, 0.72);
     refreshFeats();
+    return surged ? EVENT_SURGE : 0;
   }
 
   function applyDamageToKite(attackerName, detail, attackerX, attackerY) {
@@ -518,7 +550,7 @@ export function createSimulation(rng) {
       if (cut) {
         state.projectiles.splice(i, 1);
         state.dartsCut += 1;
-        const pts = DART_CUT_POINTS * state.multiplier;
+        const pts = DART_CUT_POINTS * effectiveScoreMult();
         state.score += pts;
         cutDartCount += 1;
         cutDartPts += pts;
@@ -558,7 +590,7 @@ export function createSimulation(rng) {
         maxRadius: 72,
         ttl: 0.28,
         maxTtl: 0.28,
-        color: COLORS.stringSnap,
+        color: state.stormSurge.active ? COLORS.surgeCyan : COLORS.stringSnap,
       });
 
       if (e.hp <= 0) {
@@ -578,7 +610,18 @@ export function createSimulation(rng) {
       if (combo >= 2 && k.stormAnchorTimer > 0) state.twinMultiShears += 1;
       state.multiplierTimer = MULTIPLIER_DECAY_SECONDS;
 
-      const comboFactor = combo === 1 ? 1 : combo === 2 ? 1.75 : combo === 3 ? 2.5 : 3.5;
+      const comboFactor = combo === 1
+        ? 1
+        : combo === 2
+          ? 1.75
+          : combo === 3
+            ? 2.5
+            : combo === 4
+              ? 3.5
+              : combo === 5
+                ? 4.5
+                : Number((combo * 0.95).toFixed(2));
+      const surgeMult = state.stormSurge.active ? STORM_SURGE_MULTIPLIER : 1;
       let totalSnapPoints = 0;
       let cx = 0;
       let cy = 0;
@@ -586,11 +629,14 @@ export function createSimulation(rng) {
         const victim = killedThisSnap[i];
         cx += victim.x;
         cy += victim.y;
-        const pts = Math.round(victim.score * state.multiplier * comboFactor);
+        const pts = Math.round(victim.score * state.multiplier * surgeMult * comboFactor);
         totalSnapPoints += pts;
         emitParticles(victim.x, victim.y, ROOK_ARCHETYPES[victim.type].wingColor, 14, 90, 280, 'feather');
-        emitParticles(victim.x, victim.y, COLORS.gold, 7, 70, 200, 'spark');
+        emitParticles(victim.x, victim.y, COLORS.gold, 8, 70, 210, 'spark');
         spawnRibbon(victim.x, victim.y, RIBBON_BASE_POINTS);
+        if (combo >= 2 && i < 3) {
+          addCallout(`+${pts.toLocaleString('en-US')}`, victim.x, victim.y - 24, COLORS.parchment, 18, 0.82);
+        }
         if (victim.type === 'lantern_bomber' && !highTension && combo === 1) {
           // Un-focused bomber kill vents 4 slow readable embers; full-tension or multi-shear defuses cleanly!
           for (let a = 0; a < 4; a += 1) {
@@ -603,15 +649,41 @@ export function createSimulation(rng) {
       cy /= combo;
       state.score += totalSnapPoints;
 
+      const surgeChargeGain = combo >= 2 ? 20 + combo * 9 : 6;
+      if (addStormSurgeCharge(state, surgeChargeGain, rng)) {
+        events |= EVENT_SURGE;
+      }
+
       if (combo >= 2) {
         events |= EVENT_MULTI_SHEAR;
-        const label = combo === 2 ? 'DOUBLE SHEAR!' : combo === 3 ? 'TRIPLE SHEAR!' : `${combo}x QUAD SHEAR!`;
-        addCallout(`${label} +${totalSnapPoints.toLocaleString('en-US')}`, cx, cy - 36, COLORS.stringSnap, combo >= 3 ? 30 : 26, 1.1);
-        state.hitStop = Math.min(0.085, 0.035 + combo * 0.015);
-        triggerShake(5 + combo * 2.2, 0.22);
-        // Reward multi-shears with Wind-Crest drops offset slightly clear of the combo text!
+        const label = combo === 2
+          ? 'DOUBLE SHEAR!'
+          : combo === 3
+            ? 'TRIPLE SHEAR!'
+            : combo === 4
+              ? '4x QUAD SHEAR!'
+              : combo === 5
+                ? '5x PENTA SHEAR!'
+                : `${combo}x HEXA SHEAR!`;
+        const formulaParts = [`${combo} CUT x${comboFactor}`, `GRAZE x${state.multiplier}`];
+        if (k.stormAnchorTimer > 0) formulaParts.push('TWIN-REEL');
+        else if (k.galeEdgeTimer > 0) formulaParts.push('GALE-EDGE');
+        if (state.stormSurge.active) formulaParts.push(`SURGE x${STORM_SURGE_MULTIPLIER}`);
+        formulaParts.push(`+${totalSnapPoints.toLocaleString('en-US')}`);
+
+        state.shearBanner = {
+          headline: `${label}  +${totalSnapPoints.toLocaleString('en-US')}`,
+          formula: formulaParts.join('  ·  '),
+          accent: state.stormSurge.active ? COLORS.surgeCyan : combo >= 4 ? COLORS.gold : COLORS.stringSnap,
+          ttl: 1.45,
+          maxTtl: 1.45,
+        };
+        state.hitStop = Math.min(0.085, 0.035 + combo * 0.014);
+        triggerShake(5 + combo * 2.1, 0.22);
+        // Reward multi-shears with Wind-Crest drops placed cleanly away from the kite string!
         if (combo >= 3 || state.rooksSheared % 7 === 0) {
-          spawnCrest(cx + (cx > STAGE.width * 0.5 ? -130 : 130), cy + 28);
+          const dropX = cx > STAGE.width * 0.5 ? Math.max(170, cx - 220) : Math.min(STAGE.width - 170, cx + 220);
+          spawnCrest(dropX, clamp(cy + 16, STAGE.playMinY + 60, STAGE.playMaxY - 120));
         }
       } else {
         addCallout(`SHEAR +${totalSnapPoints.toLocaleString('en-US')}`, cx, cy - 22, COLORS.parchment, 20, 0.8);
@@ -640,8 +712,12 @@ export function createSimulation(rng) {
         b.shearInvuln = 0.36;
         b.hurtFlash = 0.24;
         state.multiplierTimer = MULTIPLIER_DECAY_SECONDS;
-        const hitPts = 220 * state.multiplier;
+        const mult = effectiveScoreMult();
+        const hitPts = 220 * mult;
         state.score += hitPts;
+        if (addStormSurgeCharge(state, 22, rng)) {
+          events |= EVENT_SURGE;
+        }
         state.hitStop = 0.05;
         triggerShake(8, 0.2);
         emitParticles(bossHit.cx, bossHit.cy, COLORS.stringSnap, 18, 120, 300, 'spark');
@@ -652,20 +728,26 @@ export function createSimulation(rng) {
           maxRadius: 96,
           ttl: 0.32,
           maxTtl: 0.32,
-          color: COLORS.stringSnap,
+          color: state.stormSurge.active ? COLORS.surgeCyan : COLORS.stringSnap,
         });
-        addCallout(`WING-HINGE SHEAR! -${dmg}`, bossHit.cx, bossHit.cy - 34, COLORS.stringSnap, 24, 0.95);
+        addCallout(`WING-HINGE SHEAR! -${dmg} (+${hitPts.toLocaleString('en-US')})`, bossHit.cx, bossHit.cy - 34, COLORS.stringSnap, 23, 0.95);
         events |= EVENT_SHEAR;
 
         if (b.hp <= 0) {
-          const bossPts = b.score * state.multiplier;
+          const bossPts = b.score * mult;
           state.score += bossPts;
           state.bossesDefeated += 1;
           emitParticles(b.x, b.y, COLORS.threatBright, 40, 100, 380, 'feather');
           emitParticles(b.x, b.y, COLORS.gold, 28, 100, 340, 'spark');
-          addCallout(`${b.name} SHEARED! +${bossPts}`, b.x, b.y - 30, COLORS.gold, 30, 1.7);
-          spawnCrest(b.x - 40, b.y, 'silk_shield');
-          spawnCrest(b.x + 40, b.y, 'storm_anchor');
+          state.shearBanner = {
+            headline: `${b.name} SHEARED!  +${bossPts.toLocaleString('en-US')}`,
+            formula: `BOSS CLEAR  ·  GRAZE x${state.multiplier}${state.stormSurge.active ? `  ·  SURGE x${STORM_SURGE_MULTIPLIER}` : ''}`,
+            accent: COLORS.gold,
+            ttl: 1.9,
+            maxTtl: 1.9,
+          };
+          spawnCrest(b.x - 120, b.y + 40, 'silk_shield');
+          spawnCrest(b.x + 120, b.y + 40, 'storm_anchor');
           state.projectiles.length = 0;
           state.boss = null;
           state.hitStop = 0.1;
@@ -682,21 +764,26 @@ export function createSimulation(rng) {
   function updateSpawning(dt, harmless) {
     const spec = state.waveSpec;
     if (state.boss) {
-      // Light escort rooks during boss fight.
+      // Varied escort rooks during boss fight for multi-type depth and graze fuel.
       state.spawnTimer -= dt;
-      if (state.spawnTimer <= 0 && state.enemies.length < 3) {
+      if (state.spawnTimer <= 0 && state.enemies.length < 4) {
         const pick = rng.pick(spec.pool);
         spawnRook(pick);
-        state.spawnTimer = 2.6;
+        state.spawnTimer = 2.0;
       }
       return 0;
     }
 
+    const maxConcurrent = spec.maxConcurrent || 12;
     if (state.waveSpawned < spec.quota) {
       state.spawnTimer -= dt;
-      if (state.spawnTimer <= 0 && state.enemies.length < 10) {
+      if (state.spawnTimer <= 0 && state.enemies.length < maxConcurrent) {
+        const remaining = spec.quota - state.waveSpawned;
+        const slots = maxConcurrent - state.enemies.length;
+        const doFormation = remaining >= 2 && slots >= 2 && rng.chance(spec.formationChance || 0.45);
         const kind = rng.pick(spec.pool);
-        if (kind === 'storm_harrier' && state.waveSpawned + 1 < spec.quota) {
+
+        if (kind === 'storm_harrier' && remaining >= 2 && slots >= 2) {
           const yBand = rng.range(STAGE.playMinY + 80, STAGE.playMaxY - 140);
           spawnRook('storm_harrier', { x: -32, y: yBand });
           const rightHarrier = state.enemies[state.enemies.length - 1];
@@ -707,11 +794,34 @@ export function createSimulation(rng) {
           pairHarrier.vx = -Math.abs(pairHarrier.vx);
           pairHarrier.facing = -1;
           state.waveSpawned += 2;
+        } else if (doFormation) {
+          // Spawn cohesive 2-3 rook shearable squad across mixed archetypes!
+          const count = Math.min(remaining, slots, spec.wave >= 5 ? 3 : 2);
+          const fromLeft = rng.chance(0.5);
+          const baseY = rng.range(STAGE.playMinY + 60, STAGE.playMaxY - 200);
+          for (let f = 0; f < count; f += 1) {
+            const memberKind = f === 0 ? kind : rng.pick(spec.pool);
+            if (memberKind === 'talon_diver' || memberKind === 'lantern_bomber') {
+              spawnRook(memberKind, {
+                x: clamp(220 + f * 290 + rng.range(-50, 50), 140, STAGE.width - 140),
+                y: STAGE.hudHeight - 10 - f * 22,
+              });
+            } else {
+              const sx = fromLeft ? -36 - f * 62 : STAGE.width + 36 + f * 62;
+              const sy = clamp(baseY + (f - 1) * 58, STAGE.playMinY + 34, STAGE.playMaxY - 130);
+              spawnRook(memberKind, { x: sx, y: sy });
+              const spawned = state.enemies[state.enemies.length - 1];
+              const dir = fromLeft ? 1 : -1;
+              spawned.vx = Math.abs(spawned.vx) * dir;
+              spawned.facing = dir;
+            }
+          }
+          state.waveSpawned += count;
         } else {
           spawnRook(kind);
           state.waveSpawned += 1;
         }
-        state.spawnTimer = spec.spawnInterval * rng.range(0.82, 1.18);
+        state.spawnTimer = spec.spawnInterval * rng.range(0.8, 1.15);
       }
       return 0;
     }
@@ -727,14 +837,14 @@ export function createSimulation(rng) {
       const waveBonus = 500 * state.wave;
       state.score += waveBonus;
       configureWave(state.wave + 1);
-      addCallout(`WAVE ${state.wave}: ${state.waveSpec.title}`, STAGE.width * 0.5, 210, COLORS.gold, 28, 1.5);
+      addCallout(`WAVE ${state.wave}: ${state.waveSpec.title}`, STAGE.width * 0.5, 210, state.waveSpec.isStormSurge ? COLORS.surgeCyan : COLORS.gold, 28, 1.5);
       refreshFeats();
-      return EVENT_WAVE;
+      return state.waveSpec.isStormSurge ? (EVENT_WAVE | EVENT_SURGE) : EVENT_WAVE;
     }
     if (spec.boss && state.boss === null && state.waveSpawned >= spec.quota && state.enemies.length === 0 && !harmless) {
       configureWave(state.wave + 1);
-      addCallout(`WAVE ${state.wave}: ${state.waveSpec.title}`, STAGE.width * 0.5, 210, COLORS.gold, 28, 1.5);
-      return EVENT_WAVE;
+      addCallout(`WAVE ${state.wave}: ${state.waveSpec.title}`, STAGE.width * 0.5, 210, state.waveSpec.isStormSurge ? COLORS.surgeCyan : COLORS.gold, 28, 1.5);
+      return state.waveSpec.isStormSurge ? (EVENT_WAVE | EVENT_SURGE) : EVENT_WAVE;
     }
     return 0;
   }
@@ -896,8 +1006,7 @@ export function createSimulation(rng) {
         if (events & EVENT_OVER) return events;
       } else if (dist < e.radius + KITE_TUNING.grazeRadius && e.grazedCooldown <= 0) {
         e.grazedCooldown = 0.55;
-        awardGraze(e.x, e.y);
-        events |= EVENT_GRAZE;
+        events |= EVENT_GRAZE | awardGraze(e.x, e.y);
       }
     }
 
@@ -969,8 +1078,7 @@ export function createSimulation(rng) {
         events |= applyDamageToKite(b.name, `Collided with ${b.name}'s iron fuselage`, b.x, b.y);
       } else if (dist < b.radius + KITE_TUNING.grazeRadius + 20 && b.grazedCooldown <= 0) {
         b.grazedCooldown = 0.65;
-        awardGraze(b.x, b.y);
-        events |= EVENT_GRAZE;
+        events |= EVENT_GRAZE | awardGraze(b.x, b.y);
       }
     }
     return events;
@@ -1005,8 +1113,7 @@ export function createSimulation(rng) {
         if (events & EVENT_OVER) return events;
       } else if (!p.grazed && dist < p.radius + KITE_TUNING.grazeRadius) {
         p.grazed = true;
-        awardGraze(p.x, p.y);
-        events |= EVENT_GRAZE;
+        events |= EVENT_GRAZE | awardGraze(p.x, p.y);
       }
     }
     return events;
@@ -1037,7 +1144,7 @@ export function createSimulation(rng) {
       r.y += r.vy * dt;
 
       if (!harmless && dist < 34) {
-        const pts = r.value * state.multiplier;
+        const pts = r.value * effectiveScoreMult();
         state.score += pts;
         state.multiplierTimer = Math.min(MULTIPLIER_DECAY_SECONDS, state.multiplierTimer + 0.65);
         emitParticles(r.x, r.y, COLORS.gold, 5, 60, 140, 'spark');
@@ -1064,7 +1171,7 @@ export function createSimulation(rng) {
         else if (c.id === 'storm_anchor') k.stormAnchorTimer = spec.duration;
         else if (c.id === 'silk_shield') k.shieldActive = true;
         else if (c.id === 'wind_lull') k.windLullTimer = spec.duration;
-        state.score += 300 * state.multiplier;
+        state.score += 300 * effectiveScoreMult();
         emitParticles(c.x, c.y, c.color, 16, 100, 260, 'spark');
         addCallout(`${c.name} · ${c.shortText}!`, c.x, c.y - 26, c.color, 23, 1.35);
         state.crests.splice(i, 1);
@@ -1121,6 +1228,10 @@ export function createSimulation(rng) {
       state.lastHitBanner.ttl -= dt;
       if (state.lastHitBanner.ttl <= 0) state.lastHitBanner = null;
     }
+    if (state.shearBanner) {
+      state.shearBanner.ttl -= dt;
+      if (state.shearBanner.ttl <= 0) state.shearBanner = null;
+    }
     return events;
   }
 
@@ -1140,7 +1251,8 @@ export function createSimulation(rng) {
     for (let i = 0; i < state.projectiles.length; i += 1) {
       const p = state.projectiles[i];
       const d = Math.hypot(p.x - k.x, p.y - k.y) - p.radius;
-      if (d < bestDist) {
+      // Only let a small projectile override an enemy lock if it is immediately close (< 48px) and closer than the enemy.
+      if (d < 48 && d < bestDist - 40) {
         bestDist = d;
         best = { x: p.x, y: p.y, radius: p.radius + 4, dist: d, label: p.kind === 'feather' ? 'FEATHER' : 'EMBER' };
       }
@@ -1170,9 +1282,10 @@ export function createSimulation(rng) {
       if (state.shakeTime === 0) state.shakeIntensity = 0;
     }
 
-    // Brief tactile hit-stop freezes actors while keeping micro-shake crisp.
+    // Brief tactile hit-stop freezes actors while keeping micro-shake & nearest-threat lock crisp.
     if (state.hitStop > 0) {
       state.hitStop = Math.max(0, state.hitStop - dt);
+      locateNearestThreat();
       return events;
     }
 
@@ -1185,8 +1298,10 @@ export function createSimulation(rng) {
     if (k.windLullTimer > 0) k.windLullTimer = Math.max(0, k.windLullTimer - dt);
     if (k.grazeFlash > 0) k.grazeFlash = Math.max(0, k.grazeFlash - dt);
 
-    // Tension regen.
-    k.tension = Math.min(KITE_TUNING.maxTension, k.tension + KITE_TUNING.tensionRegenPerSec * dt);
+    // Tension regen (accelerated during Storm Surge!).
+    const tensionRate = KITE_TUNING.tensionRegenPerSec * (state.stormSurge.active ? STORM_SURGE_TENSION_BOOST : 1);
+    k.tension = Math.min(KITE_TUNING.maxTension, k.tension + tensionRate * dt);
+    updateStormSurge(state, dt, rng);
 
     // Multiplier decay timer.
     if (state.multiplierTimer > 0) {
@@ -1292,5 +1407,11 @@ export function createSimulation(rng) {
     emitParticles,
     rebuildStrings,
     refreshFeats,
+    triggerStormSurge(duration = STORM_SURGE_DURATION, waveForced = false) {
+      return activateStormSurge(state, duration, waveForced, rng);
+    },
+    spawnSurgeBolt(customX = null) {
+      spawnSurgeBolt(state.stormSurge, rng, customX);
+    },
   };
 }

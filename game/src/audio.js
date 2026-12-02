@@ -87,5 +87,10 @@ export function createAudioEngine() {
       playTone(146.8, 130.8, 0.42, 'sawtooth', 0.14, 0);
       playTone(220, 196, 0.42, 'triangle', 0.11, 0.08);
     },
+    playThunder() {
+      playTone(138, 42, 0.48, 'sawtooth', 0.16, 0);
+      playTone(96, 36, 0.56, 'triangle', 0.14, 0.05);
+      playTone(880, 320, 0.12, 'square', 0.06, 0.02);
+    },
   };
 }

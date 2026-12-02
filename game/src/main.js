@@ -17,6 +17,7 @@ import {
   EVENT_OVER,
   EVENT_SHEAR,
   EVENT_SNAP,
+  EVENT_SURGE,
   EVENT_WAVE,
 } from './simulation.js';
 
@@ -105,6 +106,7 @@ function runInteractiveGame() {
     else if (events & EVENT_SHEAR) audio.playShear(false);
     if (events & EVENT_CREST) audio.playCrest();
     if (events & EVENT_HIT) audio.playHit();
+    if (events & EVENT_SURGE) audio.playThunder();
     if (events & EVENT_BOSS) audio.playBossHorn();
     else if (events & EVENT_WAVE) audio.playWave();
   }
@@ -201,8 +203,13 @@ function runInteractiveGame() {
     view,
     score: sim.state.score,
     wave: sim.state.wave,
+    waveTitle: sim.state.waveSpec.title,
     lives: sim.state.lives,
     multiplier: sim.state.multiplier,
+    stormSurgeActive: sim.state.stormSurge.active,
+    stormSurgeTimer: sim.state.stormSurge.timer,
+    surgeCharge: sim.state.stormSurge.charge,
+    bossActive: Boolean(sim.state.boss),
     rooksSheared: sim.state.rooksSheared,
     featsUnlocked: sim.state.featsUnlocked,
     deathCause: sim.state.deathCause,

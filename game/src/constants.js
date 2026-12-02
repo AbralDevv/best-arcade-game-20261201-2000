@@ -26,13 +26,13 @@ export const KITE_TUNING = {
   minSnapTension: 22,
   tensionRegenPerSec: 23,
   grazeTensionBonus: 26,
-  snapActiveSeconds: 0.22,
-  snapCooldownSeconds: 0.25,
-  baseShearWidth: 20,
-  galeEdgeShearWidth: 42,
-  reelFollowRate: 5.2,
-  twinReelHalfSpan: 150,
-  ribbonMagnetRadius: 185,
+  snapActiveSeconds: 0.24,
+  snapCooldownSeconds: 0.22,
+  baseShearWidth: 24,
+  galeEdgeShearWidth: 46,
+  reelFollowRate: 5.5,
+  twinReelHalfSpan: 158,
+  ribbonMagnetRadius: 205,
 };
 
 export const GRAZE_LADDER = [
@@ -143,5 +143,7 @@ export const COLORS = {
   emerald: '#1b9e66',
   azure: '#2d8be0',
   violet: '#8c52d6',
+  surgeCyan: '#4cd6ff',
+  surgeGold: '#ffe46b',
   white: '#ffffff',
 };

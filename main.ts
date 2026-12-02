@@ -1,13 +1,17 @@
-// Entry hand-in program for GLASS-STRING (Node 22 standard library only).
+// Entry hand-in program for GLASS-STRING v2 (Node 22 standard library only).
 // Copies game/ and screenshots/ from beside this file into MAKEFUN_OUTPUT_DIR (or /output),
-// normalizes permissions (0755 dirs, 0644 files), and writes dossier.json via vendor/makefun-game.ts.
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+// normalizes permissions best-effort (0755 dirs, 0644 files), validates screenshot gate rules,
+// and writes dossier.json via vendor/makefun-game.ts.
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
 
 const REPO_ROOT = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_ROOT = process.env.MAKEFUN_OUTPUT_DIR || '/output';
+const SHOT_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
+const DOSSIER_MAX_BYTES = 1572864;
+const REQUIRED_GAME_FILES = ['index.html', 'src/main.js', 'src/storm-surge.js'];
 
 const GATE_CAPS: DossierCaps = {
   text_max_bytes: 163840,
@@ -25,11 +29,21 @@ function tryChmod(targetPath: string, mode: number): void {
   }
 }
 
+function cleanSubtree(targetPath: string): void {
+  if (!existsSync(targetPath)) return;
+  try {
+    rmSync(targetPath, { recursive: true, force: true });
+  } catch {
+    // Ignore cleanup errors if subtree cannot be unlinked; cpSync force overwrites files.
+  }
+}
+
 function setReadablePermissions(targetPath: string): void {
   const st = lstatSync(targetPath);
   if (st.isDirectory()) {
     tryChmod(targetPath, 0o755);
-    for (const entry of readdirSync(targetPath)) {
+    const entries = readdirSync(targetPath).sort();
+    for (const entry of entries) {
       setReadablePermissions(join(targetPath, entry));
     }
   } else if (st.isFile()) {
@@ -43,34 +57,68 @@ function copyDeliverableTrees(srcRoot: string, destRoot: string): void {
   const destGame = join(destRoot, 'game');
   const destShots = join(destRoot, 'screenshots');
 
-  if (!existsSync(join(srcGame, 'index.html'))) {
-    throw new Error(`Missing game/index.html under ${srcRoot}`);
+  for (const rel of REQUIRED_GAME_FILES) {
+    if (!existsSync(join(srcGame, rel))) {
+      throw new Error(`Missing required game/${rel} under ${srcRoot}`);
+    }
   }
 
   mkdirSync(destRoot, { recursive: true, mode: 0o755 });
   tryChmod(destRoot, 0o755);
-  cpSync(srcGame, destGame, { recursive: true, force: true });
+
+  cleanSubtree(destGame);
+  cpSync(srcGame, destGame, { recursive: true, force: true, dereference: false });
   setReadablePermissions(destGame);
 
+  cleanSubtree(destShots);
   mkdirSync(destShots, { recursive: true, mode: 0o755 });
   tryChmod(destShots, 0o755);
   if (existsSync(srcShots)) {
-    cpSync(srcShots, destShots, { recursive: true, force: true });
+    cpSync(srcShots, destShots, { recursive: true, force: true, dereference: false });
     setReadablePermissions(destShots);
   }
 }
 
+function validateScreenshots(shotsDir: string): string[] {
+  const names = readdirSync(shotsDir)
+    .filter((name) => !name.startsWith('.'))
+    .sort();
+  if (names.length < 3 || names.length > 4) {
+    throw new Error(`screenshots/ must contain 3 to 4 images (found ${names.length}).`);
+  }
+  for (const name of names) {
+    if (!SHOT_NAME_PATTERN.test(name)) {
+      throw new Error(`Invalid screenshot filename: ${name}`);
+    }
+    const st = lstatSync(join(shotsDir, name));
+    if (!st.isFile()) {
+      throw new Error(`Screenshot entry is not a regular file: ${name}`);
+    }
+    if (st.size > GATE_CAPS.screenshots.max_bytes) {
+      throw new Error(`Screenshot ${name} exceeds 256 KiB cap (${st.size} bytes).`);
+    }
+  }
+  return names;
+}
+
 function handIn(): void {
   copyDeliverableTrees(REPO_ROOT, OUTPUT_ROOT);
-  const shots = readdirSync(join(OUTPUT_ROOT, 'screenshots')).filter((name) => !name.startsWith('.'));
-  if (shots.length < 3 || shots.length > 4) {
-    console.error(`GLASS-STRING hand-in refused: screenshots/ must contain 3 to 4 images (found ${shots.length}).`);
+  try {
+    validateScreenshots(join(OUTPUT_ROOT, 'screenshots'));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`GLASS-STRING hand-in refused: ${msg}`);
     process.exitCode = 1;
     return;
   }
 
   try {
     const dossierBytes = buildDossier(OUTPUT_ROOT, GATE_CAPS);
+    if (dossierBytes.byteLength > DOSSIER_MAX_BYTES) {
+      console.error(`GLASS-STRING hand-in refused: dossier.json exceeds 1.5 MiB cap (${dossierBytes.byteLength} bytes).`);
+      process.exitCode = 1;
+      return;
+    }
     const dossierPath = join(OUTPUT_ROOT, 'dossier.json');
     writeFileSync(dossierPath, dossierBytes, { mode: 0o644 });
     tryChmod(dossierPath, 0o644);

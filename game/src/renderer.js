@@ -1,15 +1,17 @@
 // Canvas 2D compositor: aspect-fit 1280x720 scaling, camera shake, nearest-threat spotlight,
 // shear bursts, particles, sprites, and maritime HUD layering.
-import { ACT_PALETTES, COLORS, STAGE } from './constants.js';
+import { ACT_PALETTES, COLORS, STAGE, UI_FONT } from './constants.js';
 import {
   drawCallouts,
   drawControlBar,
   drawGameOverOverlay,
   drawPauseOverlay,
+  drawShearBanner,
   drawTitleOverlay,
   drawTopHud,
   VIEW_OVER,
   VIEW_PAUSED,
+  VIEW_PLAY,
   VIEW_TITLE,
 } from './hud.js';
 import {
@@ -21,7 +23,9 @@ import {
   drawProjectile,
   drawRook,
   drawWindCrest,
+  drawWindCrestLabel,
 } from './sprites.js';
+import { drawStormSurgeAtmosphere, STORM_SURGE_PALETTE } from './storm-surge.js';
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -125,19 +129,52 @@ export function createRenderer(canvas) {
     const nt = state.nearestThreat;
     if (!nt) return;
     const pulse = 1 + Math.sin(state.elapsed * 12) * 0.08;
-    const r = (nt.radius + 10) * pulse;
+    const r = (nt.radius + 11) * pulse;
     ctx.save();
     ctx.translate(nt.x, nt.y);
-    ctx.strokeStyle = COLORS.threatBright;
-    ctx.lineWidth = 2.6;
-    // Four high-contrast corner brackets locking eye onto the nearest threat.
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 5.4;
     const corners = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
     for (let i = 0; i < corners.length; i += 1) {
       const a = corners[i];
       ctx.beginPath();
-      ctx.arc(0, 0, r, a + 0.25, a + 0.62);
+      ctx.arc(0, 0, r, a + 0.2, a + 0.68);
       ctx.stroke();
     }
+    ctx.strokeStyle = COLORS.threatBright;
+    ctx.lineWidth = 2.8;
+    for (let i = 0; i < corners.length; i += 1) {
+      const a = corners[i];
+      ctx.beginPath();
+      ctx.arc(0, 0, r, a + 0.2, a + 0.68);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // High-contrast clamped NEAREST THREAT tag pill keeping the eye locked on immediate danger!
+    // Skip redundant pill on Boss (which already has the top Boss Armour Bar & volley tag).
+    if (state.boss && nt.label === state.boss.name) return;
+    const tag = `NEAREST: ${nt.label}`;
+    ctx.save();
+    ctx.font = `900 11px ${UI_FONT}`;
+    const pillW = Math.ceil(ctx.measureText(tag).width) + 14;
+    const pillH = 19;
+    const px = Math.max(12, Math.min(STAGE.width - pillW - 12, nt.x - pillW * 0.5));
+    const preferAbove = nt.y - nt.radius - 32 >= STAGE.hudHeight + 48;
+    const py = preferAbove
+      ? nt.y - nt.radius - 32
+      : Math.min(STAGE.parapetY - pillH - 10, nt.y + nt.radius + 14);
+    ctx.fillStyle = 'rgba(26, 17, 22, 0.92)';
+    ctx.strokeStyle = COLORS.threatBright;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pillW, pillH, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = COLORS.parchment;
+    ctx.fillText(tag, px + pillW * 0.5, py + pillH * 0.5 + 0.5);
     ctx.restore();
   }
 
@@ -164,8 +201,14 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(shakeX, shakeY);
 
-    const palette = ACT_PALETTES[state.waveSpec.act] || ACT_PALETTES[0];
+    const isSurge = Boolean(state.stormSurge && state.stormSurge.active);
+    const palette = isSurge ? STORM_SURGE_PALETTE : (ACT_PALETTES[state.waveSpec.act] || ACT_PALETTES[0]);
     drawHarbourBackdrop(ctx, state, palette);
+
+    // Storm Surge rain sheets + lightning bolts paint across sky behind combat silhouettes!
+    if (isSurge) {
+      drawStormSurgeAtmosphere(ctx, state);
+    }
 
     // Wind-Lull subtle violet vignette when time-slow crest is active.
     if (state.kite.windLullTimer > 0) {
@@ -176,20 +219,26 @@ export function createRenderer(canvas) {
     // Tether strings & brass parapet reels sit cleanly under kite and rooks.
     drawGlassStrings(ctx, state);
 
+    const livePlay = view === VIEW_PLAY;
     for (let i = 0; i < state.ribbons.length; i += 1) drawGoldRibbon(ctx, state.ribbons[i]);
     for (let i = 0; i < state.crests.length; i += 1) drawWindCrest(ctx, state.crests[i], state.elapsed);
     if (state.boss) drawAlbatrossBoss(ctx, state.boss, state.elapsed);
-    for (let i = 0; i < state.enemies.length; i += 1) drawRook(ctx, state.enemies[i], state.elapsed);
+    for (let i = 0; i < state.enemies.length; i += 1) drawRook(ctx, state.enemies[i], state.elapsed, livePlay);
     for (let i = 0; i < state.projectiles.length; i += 1) drawProjectile(ctx, state.projectiles[i]);
 
-    if (view !== VIEW_TITLE) drawNearestThreatSpotlight(ctx, state);
     drawPlayerKite(ctx, state.kite, state.elapsed);
     drawShearBursts(state);
     drawParticles(state);
+    if (livePlay) drawNearestThreatSpotlight(state);
+    // Draw Wind-Crest labels AFTER bursts & strings so no label is ever occluded or clipped!
+    for (let i = 0; i < state.crests.length; i += 1) drawWindCrestLabel(ctx, state.crests[i], state.elapsed);
     drawCallouts(ctx, state);
     ctx.restore();
 
     drawTopHud(ctx, state, bestScore);
+    if (view === VIEW_PLAY || (view !== VIEW_TITLE && view !== VIEW_OVER && view !== VIEW_PAUSED)) {
+      drawShearBanner(ctx, state);
+    }
     drawControlBar(ctx, state, muted);
 
     if (view === VIEW_TITLE) drawTitleOverlay(ctx, bestScore);
