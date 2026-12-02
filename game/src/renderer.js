@@ -1,10 +1,11 @@
 // Canvas 2D compositor: aspect-fit 1280x720 scaling, camera shake, nearest-threat spotlight,
 // shear bursts, particles, sprites, and maritime HUD layering.
-import { ACT_PALETTES, COLORS, STAGE, UI_FONT } from './constants.js';
+import { ACT_PALETTES, COLORS, STAGE, STORM_DUSK_PALETTE, TWILIGHT_SQUALL_PALETTE, UI_FONT } from './constants.js';
 import {
   drawCallouts,
   drawControlBar,
   drawGameOverOverlay,
+  drawHeroRuleStrip,
   drawPauseOverlay,
   drawShearBanner,
   drawTitleOverlay,
@@ -125,7 +126,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawNearestThreatSpotlight(state) {
+  function drawNearestThreatSpotlight(state, showTag = true) {
     const nt = state.nearestThreat;
     if (!nt) return;
     const pulse = 1 + Math.sin(state.elapsed * 12) * 0.08;
@@ -152,8 +153,8 @@ export function createRenderer(canvas) {
     ctx.restore();
 
     // High-contrast clamped NEAREST THREAT tag pill keeping the eye locked on immediate danger!
-    // Skip redundant pill on Boss (which already has the top Boss Armour Bar & volley tag).
-    if (state.boss && nt.label === state.boss.name) return;
+    // Skip when cleanShowcase declutter is active or on Boss (which has the top Boss Armour Bar).
+    if (!showTag || (state.boss && nt.label === state.boss.name)) return;
     const tag = `NEAREST: ${nt.label}`;
     ctx.save();
     ctx.font = `900 11px ${UI_FONT}`;
@@ -202,7 +203,14 @@ export function createRenderer(canvas) {
     ctx.translate(shakeX, shakeY);
 
     const isSurge = Boolean(state.stormSurge && state.stormSurge.active);
-    const palette = isSurge ? STORM_SURGE_PALETTE : (ACT_PALETTES[state.waveSpec.act] || ACT_PALETTES[0]);
+    const palette = isSurge
+      ? STORM_SURGE_PALETTE
+      : state.paletteOverride === 'storm_dusk'
+        ? STORM_DUSK_PALETTE
+        : state.paletteOverride === 'twilight_squall'
+          ? TWILIGHT_SQUALL_PALETTE
+          : (ACT_PALETTES[state.waveSpec.act] || ACT_PALETTES[0]);
+    const isDark = Boolean(palette.isNight);
     drawHarbourBackdrop(ctx, state, palette);
 
     // Storm Surge rain sheets + lightning bolts paint across sky behind combat silhouettes!
@@ -217,26 +225,30 @@ export function createRenderer(canvas) {
     }
 
     // Tether strings & brass parapet reels sit cleanly under kite and rooks.
-    drawGlassStrings(ctx, state);
+    drawGlassStrings(ctx, state, isDark);
 
     const livePlay = view === VIEW_PLAY;
-    for (let i = 0; i < state.ribbons.length; i += 1) drawGoldRibbon(ctx, state.ribbons[i]);
+    const showWorldTags = livePlay && !state.cleanShowcase;
+    for (let i = 0; i < state.ribbons.length; i += 1) drawGoldRibbon(ctx, state.ribbons[i], isDark);
     for (let i = 0; i < state.crests.length; i += 1) drawWindCrest(ctx, state.crests[i], state.elapsed);
-    if (state.boss) drawAlbatrossBoss(ctx, state.boss, state.elapsed);
-    for (let i = 0; i < state.enemies.length; i += 1) drawRook(ctx, state.enemies[i], state.elapsed, livePlay);
-    for (let i = 0; i < state.projectiles.length; i += 1) drawProjectile(ctx, state.projectiles[i]);
+    if (state.boss) drawAlbatrossBoss(ctx, state.boss, state.elapsed, showWorldTags, isDark);
+    for (let i = 0; i < state.enemies.length; i += 1) drawRook(ctx, state.enemies[i], state.elapsed, showWorldTags, isDark);
+    for (let i = 0; i < state.projectiles.length; i += 1) drawProjectile(ctx, state.projectiles[i], isDark);
 
-    drawPlayerKite(ctx, state.kite, state.elapsed);
+    drawPlayerKite(ctx, state.kite, state.elapsed, isDark);
     drawShearBursts(state);
     drawParticles(state);
-    if (livePlay) drawNearestThreatSpotlight(state);
+    if (livePlay) drawNearestThreatSpotlight(state, showWorldTags);
     // Draw Wind-Crest labels AFTER bursts & strings so no label is ever occluded or clipped!
-    for (let i = 0; i < state.crests.length; i += 1) drawWindCrestLabel(ctx, state.crests[i], state.elapsed);
+    if (livePlay) {
+      for (let i = 0; i < state.crests.length; i += 1) drawWindCrestLabel(ctx, state.crests[i], state.elapsed);
+    }
     drawCallouts(ctx, state);
     ctx.restore();
 
-    drawTopHud(ctx, state, bestScore);
+    drawTopHud(ctx, state, bestScore, view);
     if (view === VIEW_PLAY || (view !== VIEW_TITLE && view !== VIEW_OVER && view !== VIEW_PAUSED)) {
+      drawHeroRuleStrip(ctx, state);
       drawShearBanner(ctx, state);
     }
     drawControlBar(ctx, state, muted);

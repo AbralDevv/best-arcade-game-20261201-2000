@@ -16,7 +16,7 @@ Built for the [Make the best arcade game](https://make.fun/bounty/best-arcade-ga
 
 ## Depth & Escalation
 
-- **12 Named Waves across 3 Coastal Acts + Storm Surge Set Pieces**: Morning Breeze (Waves 1–5), Copper Squall (Waves 6–8, featuring the Wave 6 **Storm Surge**), and Lighthouse Gale (Waves 9–12, featuring the Wave 10 **Tempest Surge**), continuing into Endless Gale (Wave 13+).
+- **12 Named Waves across 3 Coastal Acts + Storm Dusk & Storm Surge Set Pieces**: Morning Breeze (Waves 1–5), Copper Squall (Waves 6–8, featuring the Wave 6 **Storm Surge**), and Lighthouse Gale (Waves 9–12, featuring the Wave 10 **Tempest Surge**), continuing into Endless Gale (Wave 13+), with high-contrast **Storm Dusk** & **Twilight Squall** dark-indigo maritime woodblock palettes and an on-screen 10-second rule strip.
 - **Storm Surge (`×2` All Score & `+45%` Tension Regen)**: Triggers natively on Storm Surge waves or via aggressive grazing/multi-shear Overdrive — transforming the harbour into an electric storm-indigo tempest with slanted rain sheets, woodblock lightning bolts, and up to `×16` combined multiplier.
 - **6 Clockwork Rook Types**: *Iron Rook*, *Talon Diver* (telegraphed crimson `DIVE LOCK!` lane), *Cinder Gull* (parabolic ember-nuts), *Saw-Shrike* (spinning blade `CROSS-SLASH!` telegraph), *Lantern Bomber* (2-HP armoured drum kite with blast ring), and *Storm Harrier* (paired flanking corridors), plus articulated multi-phase *Iron Albatross* bosses.
 - **4 Wind-Crest Power-Ups**: *Gale-Edge* (wide razor line), *Storm-Anchor* (Twin-Reel V-String), *Silk-Shield* (1-hit protective ward), and *Wind-Lull* (slows foes to 45%).
@@ -44,7 +44,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ## Source Structure
 
 - `game/index.html` — Offline static shell
-- `game/src/constants.js` — Stage bounds, physics tuning, multiplier ladder, 3 coastal palettes
+- `game/src/constants.js` — Stage bounds, physics tuning, multiplier ladder, coastal & Storm Dusk palettes
 - `game/src/rng.js` — Deterministic seeded `sfc32` PRNG
 - `game/src/waves.js` — 12-wave campaign, dense formation specs, 6 rook archetypes, 4 wind-crests, boss specs
 - `game/src/storm-surge.js` — Storm Surge x2 weather set piece (tempest palette, rain sheets, lightning bolts, charge)

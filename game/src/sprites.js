@@ -49,16 +49,45 @@ export function drawHarbourBackdrop(ctx, state, palette) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(-24, STAGE.hudHeight - 24, STAGE.width + 48, STAGE.parapetY - STAGE.hudHeight + 48);
 
-  // Sun or Storm Moon disc with warm woodblock halo.
-  const sunX = palette.isNight ? 245 : 980;
-  const sunY = palette.isNight ? 188 : 210;
-  ctx.fillStyle = palette.sunHalo;
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, 96, 0, Math.PI * 2);
-  ctx.fill();
+  // Subtle deterministic coastal starfield when rendering dark Storm Dusk / night skies.
+  if (palette.isNight) {
+    ctx.save();
+    for (let i = 0; i < 32; i += 1) {
+      const sx = ((i * 197 + 53) % (STAGE.width - 40)) + 20;
+      const sy = STAGE.hudHeight + 18 + ((i * 113 + 29) % 340);
+      const twinkle = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(state.elapsed * 2.2 + i * 1.7));
+      const r = i % 5 === 0 ? 2.1 : 1.3;
+      ctx.fillStyle = i % 7 === 0
+        ? `rgba(255, 232, 162, ${twinkle.toFixed(2)})`
+        : `rgba(218, 236, 255, ${twinkle.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Sun or Storm Moon disc with luminous radial woodblock halo.
+  const sunX = palette.isNight ? 196 : 980;
+  const sunY = palette.isNight ? 202 : 210;
+  if (palette.isNight) {
+    const outerGlow = ctx.createRadialGradient(sunX, sunY, 36, sunX, sunY, 165);
+    outerGlow.addColorStop(0, palette.sunHalo);
+    outerGlow.addColorStop(0.55, 'rgba(255, 224, 140, 0.12)');
+    outerGlow.addColorStop(1, 'rgba(255, 224, 140, 0)');
+    ctx.fillStyle = outerGlow;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 165, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = palette.sunHalo;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 96, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = palette.sunColor;
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 50, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 48, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = palette.ink;
   ctx.lineWidth = 2;
@@ -206,7 +235,16 @@ export function drawHarbourBackdrop(ctx, state, palette) {
   ctx.closePath();
   ctx.stroke();
 
-  // Lighthouse lantern dome.
+  // Lighthouse lantern dome + warm luminous lantern glow at dusk/night!
+  if (palette.isNight) {
+    const lhGlow = ctx.createRadialGradient(lhX, lhBaseY - 121, 6, lhX, lhBaseY - 121, 56);
+    lhGlow.addColorStop(0, 'rgba(255, 232, 138, 0.65)');
+    lhGlow.addColorStop(1, 'rgba(255, 232, 138, 0)');
+    ctx.fillStyle = lhGlow;
+    ctx.beginPath();
+    ctx.arc(lhX, lhBaseY - 121, 56, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = '#ffe585';
   ctx.fillRect(lhX - 12, lhBaseY - 130, 24, 18);
   ctx.strokeRect(lhX - 12, lhBaseY - 130, 24, 18);
@@ -235,7 +273,8 @@ export function drawHarbourBackdrop(ctx, state, palette) {
   for (let i = 0; i < houses.length; i += 1) {
     const h = houses[i];
     const baseY = STAGE.parapetY;
-    ctx.fillStyle = i % 2 === 0 ? palette.harbourFront : palette.lighthouseBody;
+    const altWall = palette.isNight ? '#262d3f' : palette.lighthouseBody;
+    ctx.fillStyle = i % 2 === 0 ? palette.harbourFront : altWall;
     ctx.fillRect(h.x, baseY - h.h, h.w, h.h);
     ctx.strokeRect(h.x, baseY - h.h, h.w, h.h);
     ctx.fillStyle = palette.roofAccent;
@@ -246,8 +285,18 @@ export function drawHarbourBackdrop(ctx, state, palette) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Lit coastal windows.
-    ctx.fillStyle = palette.isNight ? '#ffd970' : '#3a3438';
+    // Lit coastal windows with warm evening lantern bloom on dark palettes!
+    if (palette.isNight) {
+      const wx1 = h.x + 20;
+      const wx2 = h.x + h.w - 20;
+      const wy = baseY - h.h + 24;
+      ctx.fillStyle = 'rgba(255, 214, 96, 0.24)';
+      ctx.beginPath();
+      ctx.arc(wx1, wy, 15, 0, Math.PI * 2);
+      ctx.arc(wx2, wy, 15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = palette.isNight ? '#ffe278' : '#3a3438';
     ctx.fillRect(h.x + 14, baseY - h.h + 16, 12, 16);
     ctx.fillRect(h.x + h.w - 26, baseY - h.h + 16, 12, 16);
   }
@@ -343,7 +392,7 @@ export function drawReelCart(ctx, x, y, spin, snapped, isTwin) {
   ctx.restore();
 }
 
-export function drawGlassStrings(ctx, state) {
+export function drawGlassStrings(ctx, state, isDark = false) {
   const k = state.kite;
   const snapped = k.snapTimer > 0;
   const wide = k.galeEdgeTimer > 0;
@@ -354,13 +403,27 @@ export function drawGlassStrings(ctx, state) {
     const seg = state.strings[i];
     ctx.save();
     if (snapped) {
-      // Blazing razor-gold / storm-electric glass blade!
-      const glowW = wide ? 32 : 20;
+      // Blazing razor-gold / storm-electric glass blade with luminous outer halo on dark skies!
+      if (isDark) {
+        ctx.strokeStyle = surging
+          ? 'rgba(76, 214, 255, 0.28)'
+          : wide
+            ? 'rgba(92, 245, 178, 0.26)'
+            : 'rgba(255, 214, 68, 0.34)';
+        ctx.lineWidth = wide ? 54 : 38;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(seg.ax, seg.ay);
+        ctx.lineTo(seg.bx, seg.by);
+        ctx.stroke();
+      }
+
+      const glowW = wide ? 34 : 22;
       ctx.strokeStyle = surging
-        ? 'rgba(76, 214, 255, 0.44)'
+        ? 'rgba(76, 214, 255, 0.52)'
         : wide
-          ? 'rgba(27, 198, 126, 0.36)'
-          : 'rgba(255, 208, 56, 0.45)';
+          ? 'rgba(54, 232, 152, 0.44)'
+          : 'rgba(255, 212, 62, 0.56)';
       ctx.lineWidth = glowW;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -369,21 +432,21 @@ export function drawGlassStrings(ctx, state) {
       ctx.stroke();
 
       ctx.strokeStyle = COLORS.ink;
-      ctx.lineWidth = wide ? 11 : 8;
+      ctx.lineWidth = wide ? 11 : 8.5;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
       ctx.lineTo(seg.bx, seg.by);
       ctx.stroke();
 
-      ctx.strokeStyle = surging ? COLORS.surgeCyan : wide ? '#7cf7b8' : COLORS.stringSnap;
-      ctx.lineWidth = wide ? 7 : 5;
+      ctx.strokeStyle = surging ? COLORS.surgeCyan : wide ? '#88fac0' : COLORS.stringSnap;
+      ctx.lineWidth = wide ? 7.5 : 5.5;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
       ctx.lineTo(seg.bx, seg.by);
       ctx.stroke();
 
       ctx.strokeStyle = COLORS.stringCore;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
       ctx.lineTo(seg.bx, seg.by);
@@ -393,6 +456,16 @@ export function drawGlassStrings(ctx, state) {
       const midX = (seg.ax + seg.bx) * 0.5 + (k.vx * -0.025);
       const midY = (seg.ay + seg.by) * 0.5 + 16;
 
+      if (isDark && (hasTarget || surging)) {
+        ctx.strokeStyle = surging ? 'rgba(76, 214, 255, 0.34)' : 'rgba(255, 214, 72, 0.32)';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(seg.ax, seg.ay);
+        ctx.quadraticCurveTo(midX, midY, seg.bx, seg.by);
+        ctx.stroke();
+      }
+
       ctx.strokeStyle = COLORS.ink;
       ctx.lineWidth = hasTarget || surging ? 6 : 4.5;
       ctx.beginPath();
@@ -401,7 +474,7 @@ export function drawGlassStrings(ctx, state) {
       ctx.stroke();
 
       ctx.strokeStyle = surging ? COLORS.surgeCyan : hasTarget ? COLORS.stringSnap : COLORS.stringIdle;
-      ctx.lineWidth = hasTarget || surging ? 3.2 : 2.2;
+      ctx.lineWidth = hasTarget || surging ? 3.2 : 2.4;
       ctx.beginPath();
       ctx.moveTo(seg.ax, seg.ay);
       ctx.quadraticCurveTo(midX, midY, seg.bx, seg.by);
@@ -413,7 +486,7 @@ export function drawGlassStrings(ctx, state) {
   }
 }
 
-export function drawPlayerKite(ctx, kite, elapsed) {
+export function drawPlayerKite(ctx, kite, elapsed, isDark = false) {
   const blinkOff = kite.invuln > 0 && Math.floor(kite.invuln * 14) % 2 === 0;
 
   // Flowing white-and-gold silk ribbon tail with bow ties.
@@ -451,12 +524,22 @@ export function drawPlayerKite(ctx, kite, elapsed) {
     ctx.restore();
   }
 
-  // Close-Graze Halo ring (pulses bright gold on graze!).
+  // Close-Graze Halo ring (pulses bright gold on graze!) + luminous kite aura on dark dusk skies.
   ctx.save();
   ctx.translate(kite.x, kite.y);
-  const grazeAlpha = kite.grazeFlash > 0 ? 0.85 : 0.24;
-  ctx.strokeStyle = kite.grazeFlash > 0 ? COLORS.gold : 'rgba(21, 114, 140, 0.45)';
-  ctx.lineWidth = kite.grazeFlash > 0 ? 3.5 : 1.8;
+  if (isDark) {
+    const kiteGlow = ctx.createRadialGradient(0, 0, 8, 0, 0, 68);
+    kiteGlow.addColorStop(0, kite.grazeFlash > 0 ? 'rgba(255, 224, 96, 0.42)' : 'rgba(76, 214, 255, 0.36)');
+    kiteGlow.addColorStop(0.55, 'rgba(44, 163, 189, 0.14)');
+    kiteGlow.addColorStop(1, 'rgba(44, 163, 189, 0)');
+    ctx.fillStyle = kiteGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 68, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const grazeAlpha = kite.grazeFlash > 0 ? 0.95 : isDark ? 0.42 : 0.24;
+  ctx.strokeStyle = kite.grazeFlash > 0 ? '#ffe052' : isDark ? 'rgba(104, 224, 255, 0.72)' : 'rgba(21, 114, 140, 0.45)';
+  ctx.lineWidth = kite.grazeFlash > 0 ? 3.8 : 2.0;
   ctx.setLineDash(kite.grazeFlash > 0 ? [] : [7, 7]);
   ctx.globalAlpha = grazeAlpha;
   ctx.beginPath();
@@ -540,7 +623,7 @@ export function drawPlayerKite(ctx, kite, elapsed) {
   ctx.restore();
 }
 
-export function drawRook(ctx, enemy, elapsed, showTags = true) {
+export function drawRook(ctx, enemy, elapsed, showTags = true, isDark = false) {
   const spec = ROOK_ARCHETYPES[enemy.type];
   const flap = Math.sin(enemy.phase * 1.4) * 7;
 
@@ -548,7 +631,15 @@ export function drawRook(ctx, enemy, elapsed, showTags = true) {
   if (enemy.telegraph && enemy.aiState === 'telegraph') {
     const t = enemy.telegraph;
     ctx.save();
-    ctx.strokeStyle = COLORS.telegraph;
+    if (isDark) {
+      ctx.strokeStyle = 'rgba(255, 72, 48, 0.28)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(enemy.x, enemy.y);
+      ctx.lineTo(enemy.x + t.ux * 520, enemy.y + t.uy * 520);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = isDark ? '#ff5138' : COLORS.telegraph;
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 7]);
     ctx.beginPath();
@@ -598,6 +689,25 @@ export function drawRook(ctx, enemy, elapsed, showTags = true) {
     ctx.arc(enemy.x, enemy.y, enemy.radius + 24, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Subtle luminous threat glow behind rooks on dark dusk skies so silhouettes pop crisply!
+  if (isDark) {
+    ctx.save();
+    const glowR = enemy.radius + 18;
+    const g = ctx.createRadialGradient(enemy.x, enemy.y, 4, enemy.x, enemy.y, glowR);
+    const tint = enemy.type === 'lantern_bomber'
+      ? 'rgba(255, 184, 56, 0.34)'
+      : enemy.type === 'cinder_gull'
+        ? 'rgba(255, 128, 48, 0.28)'
+        : 'rgba(255, 74, 52, 0.26)';
+    g.addColorStop(0, tint);
+    g.addColorStop(1, 'rgba(255, 74, 52, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(enemy.x, enemy.y, glowR, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -805,10 +915,23 @@ export function drawRook(ctx, enemy, elapsed, showTags = true) {
   }
 }
 
-export function drawAlbatrossBoss(ctx, boss, elapsed) {
+export function drawAlbatrossBoss(ctx, boss, elapsed, showTags = true, isDark = false) {
   const halfSpan = boss.wingspan * 0.5;
   const wingDip = Math.sin(boss.wingPhase) * 18;
   const flash = boss.hurtFlash > 0;
+
+  if (isDark) {
+    ctx.save();
+    const bossGlow = ctx.createRadialGradient(boss.x, boss.y, 24, boss.x, boss.y, halfSpan * 1.15);
+    bossGlow.addColorStop(0, 'rgba(255, 92, 54, 0.34)');
+    bossGlow.addColorStop(0.55, 'rgba(255, 72, 46, 0.12)');
+    bossGlow.addColorStop(1, 'rgba(255, 72, 46, 0)');
+    ctx.fillStyle = bossGlow;
+    ctx.beginPath();
+    ctx.arc(boss.x, boss.y, halfSpan * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Telegraph radial feather-volley fan BEFORE firing!
   if (boss.telegraphArc) {
@@ -818,7 +941,7 @@ export function drawAlbatrossBoss(ctx, boss, elapsed) {
     const step = count > 1 ? arc.spread / (count - 1) : 0;
     ctx.save();
     ctx.strokeStyle = COLORS.threatBright;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = isDark ? 2.8 : 2.5;
     ctx.setLineDash([9, 7]);
     for (let i = 0; i < count; i += 1) {
       const a = start + step * i;
@@ -828,24 +951,26 @@ export function drawAlbatrossBoss(ctx, boss, elapsed) {
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    // Crisp clamped boss volley warning pill directly beneath emitter arc.
-    const vText = `FEATHER VOLLEY (${count})`;
-    ctx.font = `900 12px ${UI_FONT}`;
-    const vw = Math.ceil(ctx.measureText(vText).width) + 16;
-    const vh = 20;
-    const vx = Math.max(14, Math.min(STAGE.width - vw - 14, boss.x - vw * 0.5));
-    const vy = Math.min(STAGE.parapetY - vh - 12, boss.y + 52);
-    ctx.fillStyle = 'rgba(184, 29, 24, 0.94)';
-    ctx.strokeStyle = COLORS.ink;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.roundRect(vx, vy, vw, vh, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = COLORS.parchment;
-    ctx.fillText(vText, vx + vw * 0.5, vy + vh * 0.5 + 0.5);
+    // Crisp clamped boss volley warning pill directly beneath emitter arc (hidden in clean showcase to keep wings clear).
+    if (showTags) {
+      const vText = `FEATHER VOLLEY (${count})`;
+      ctx.font = `900 12px ${UI_FONT}`;
+      const vw = Math.ceil(ctx.measureText(vText).width) + 16;
+      const vh = 20;
+      const vx = Math.max(14, Math.min(STAGE.width - vw - 14, boss.x - vw * 0.5));
+      const vy = Math.min(STAGE.parapetY - vh - 12, boss.y + 52);
+      ctx.fillStyle = 'rgba(184, 29, 24, 0.94)';
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(vx, vy, vw, vh, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = COLORS.parchment;
+      ctx.fillText(vText, vx + vw * 0.5, vy + vh * 0.5 + 0.5);
+    }
     ctx.restore();
   }
 
@@ -949,9 +1074,18 @@ export function drawAlbatrossBoss(ctx, boss, elapsed) {
   ctx.restore();
 }
 
-export function drawProjectile(ctx, proj) {
+export function drawProjectile(ctx, proj, isDark = false) {
   ctx.save();
   ctx.translate(proj.x, proj.y);
+  if (isDark) {
+    const pGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+    pGlow.addColorStop(0, 'rgba(255, 112, 56, 0.55)');
+    pGlow.addColorStop(1, 'rgba(255, 82, 56, 0)');
+    ctx.fillStyle = pGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+  }
   if (proj.kind === 'feather') {
     const angle = Math.atan2(proj.vy, proj.vx);
     ctx.rotate(angle);
@@ -1079,9 +1213,18 @@ export function drawWindCrestLabel(ctx, crest, elapsed) {
   ctx.restore();
 }
 
-export function drawGoldRibbon(ctx, ribbon) {
+export function drawGoldRibbon(ctx, ribbon, isDark = false) {
   ctx.save();
   ctx.translate(ribbon.x, ribbon.y);
+  if (isDark) {
+    const rGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+    rGlow.addColorStop(0, 'rgba(255, 224, 92, 0.65)');
+    rGlow.addColorStop(1, 'rgba(255, 200, 48, 0)');
+    ctx.fillStyle = rGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.rotate(Math.sin(ribbon.phase) * 0.45);
   ctx.fillStyle = COLORS.gold;
   ctx.strokeStyle = COLORS.ink;

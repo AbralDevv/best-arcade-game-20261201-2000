@@ -42,7 +42,7 @@ function drawMiniKiteIcon(ctx, x, y, filled) {
   ctx.restore();
 }
 
-export function drawTopHud(ctx, state, bestScore) {
+export function drawTopHud(ctx, state, bestScore, view = VIEW_PLAY) {
   // Deep maritime navy top bar with brass lower rule.
   ctx.fillStyle = COLORS.hudNavy;
   ctx.fillRect(0, 0, STAGE.width, STAGE.hudHeight);
@@ -170,42 +170,44 @@ export function drawTopHud(ctx, state, bestScore) {
     drawMiniKiteIcon(ctx, livesBoxX + 88 + i * 38, 36, i < state.lives);
   }
 
+  if (view === VIEW_OVER) return;
+
   // Boss HP Bar directly below HUD when an Iron Albatross Boss is active!
   if (state.boss) {
     const b = state.boss;
-    const bw = 540;
+    const bw = 620;
     const bx = (STAGE.width - bw) * 0.5;
     const by = STAGE.hudHeight + 10;
-    ctx.fillStyle = 'rgba(20, 17, 24, 0.92)';
+    ctx.fillStyle = 'rgba(14, 15, 24, 0.94)';
     ctx.strokeStyle = COLORS.threatBright;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 36, 7);
+    ctx.roundRect(bx, by, bw, 44, 8);
     ctx.fill();
     ctx.stroke();
 
     const pct = Math.max(0, b.hp / b.maxHp);
     const phaseTag = pct <= 0.55 ? 'PHASE 2/2 · ENRAGED' : 'PHASE 1/2';
     ctx.fillStyle = '#2a161a';
-    ctx.fillRect(bx + 8, by + 20, bw - 16, 10);
+    ctx.fillRect(bx + 10, by + 24, bw - 20, 13);
     ctx.fillStyle = pct <= 0.55 ? '#ff5436' : COLORS.threatRed;
-    ctx.fillRect(bx + 8, by + 20, (bw - 16) * pct, 10);
+    ctx.fillRect(bx + 10, by + 24, (bw - 20) * pct, 13);
     // Mid-bar phase divider notch.
     ctx.fillStyle = COLORS.parchment;
-    ctx.fillRect(bx + 8 + (bw - 16) * 0.55 - 1, by + 19, 2, 12);
+    ctx.fillRect(bx + 10 + (bw - 20) * 0.55 - 1.5, by + 22, 3, 17);
     ctx.strokeStyle = '#ffbfa8';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(bx + 8, by + 20, bw - 16, 10);
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(bx + 10, by + 24, bw - 20, 13);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = `900 12px ${UI_FONT}`;
+    ctx.font = `900 15px ${UI_FONT}`;
     ctx.fillStyle = COLORS.parchment;
-    ctx.fillText(`${b.name}  ·  ${phaseTag}`, bx + 10, by + 3, bw - 80);
+    ctx.fillText(`${b.name}  ·  ${phaseTag}`, bx + 12, by + 4, bw - 90);
     ctx.textAlign = 'right';
     ctx.fillStyle = COLORS.gold;
-    ctx.fillText(`${Math.ceil(pct * 100)}%`, bx + bw - 10, by + 3);
-  } else if (surging) {
+    ctx.fillText(`${Math.ceil(pct * 100)}%`, bx + bw - 12, by + 4);
+  } else if (surging && !state.hideBuffPills) {
     // Centered Storm Surge set-piece ribbon when no boss bar occupies top-center!
     const sw = 440;
     const sx = (STAGE.width - sw) * 0.5;
@@ -228,41 +230,43 @@ export function drawTopHud(ctx, state, bestScore) {
   }
 
   // Active Wind-Crest + Storm Surge Buff Pills under top-left corner (wrapped neatly < x=356).
-  const buffs = [];
-  if (surging) {
-    const sLabel = state.stormSurge.waveForced
-      ? 'STORM SURGE x2'
-      : `STORM SURGE x2 · ${state.stormSurge.timer.toFixed(1)}s`;
-    buffs.push({ label: sLabel, color: '#0f5c80', border: COLORS.surgeCyan, text: COLORS.surgeGold });
-  }
-  if (state.kite.galeEdgeTimer > 0) buffs.push({ label: `GALE-EDGE ${state.kite.galeEdgeTimer.toFixed(1)}s`, color: COLORS.emerald, border: COLORS.ink, text: COLORS.white });
-  if (state.kite.stormAnchorTimer > 0) buffs.push({ label: `STORM-ANCHOR ${state.kite.stormAnchorTimer.toFixed(1)}s`, color: COLORS.gold, border: COLORS.ink, text: COLORS.ink });
-  if (state.kite.shieldActive) buffs.push({ label: 'SILK-SHIELD ACTIVE', color: COLORS.azure, border: COLORS.ink, text: COLORS.white });
-  if (state.kite.windLullTimer > 0) buffs.push({ label: `WIND-LULL ${state.kite.windLullTimer.toFixed(1)}s`, color: COLORS.violet, border: COLORS.ink, text: COLORS.white });
-
-  let bx = 18;
-  let by = STAGE.hudHeight + 10;
-  const maxLeftX = state.boss ? 356 : 412;
-  for (let i = 0; i < buffs.length; i += 1) {
-    const bf = buffs[i];
-    ctx.font = `900 12px ${UI_FONT}`;
-    const w = Math.ceil(ctx.measureText(bf.label).width) + 20;
-    if (bx > 18 && bx + w > maxLeftX) {
-      bx = 18;
-      by += 30;
+  if (!state.hideBuffPills) {
+    const buffs = [];
+    if (surging) {
+      const sLabel = state.stormSurge.waveForced
+        ? 'STORM SURGE x2'
+        : `STORM SURGE x2 · ${state.stormSurge.timer.toFixed(1)}s`;
+      buffs.push({ label: sLabel, color: '#0f5c80', border: COLORS.surgeCyan, text: COLORS.surgeGold });
     }
-    ctx.fillStyle = bf.color;
-    ctx.strokeStyle = bf.border;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, w, 24, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = bf.text;
-    ctx.fillText(bf.label, bx + 10, by + 12.5);
-    bx += w + 8;
+    if (state.kite.galeEdgeTimer > 0) buffs.push({ label: `GALE-EDGE ${state.kite.galeEdgeTimer.toFixed(1)}s`, color: COLORS.emerald, border: COLORS.ink, text: COLORS.white });
+    if (state.kite.stormAnchorTimer > 0) buffs.push({ label: `STORM-ANCHOR ${state.kite.stormAnchorTimer.toFixed(1)}s`, color: COLORS.gold, border: COLORS.ink, text: COLORS.ink });
+    if (state.kite.shieldActive) buffs.push({ label: 'SILK-SHIELD ACTIVE', color: COLORS.azure, border: COLORS.ink, text: COLORS.white });
+    if (state.kite.windLullTimer > 0) buffs.push({ label: `WIND-LULL ${state.kite.windLullTimer.toFixed(1)}s`, color: COLORS.violet, border: COLORS.ink, text: COLORS.white });
+
+    let bx = 18;
+    let by = STAGE.hudHeight + 10;
+    const maxLeftX = state.boss ? 318 : 412;
+    for (let i = 0; i < buffs.length; i += 1) {
+      const bf = buffs[i];
+      ctx.font = `900 12px ${UI_FONT}`;
+      const w = Math.ceil(ctx.measureText(bf.label).width) + 20;
+      if (bx > 18 && bx + w > maxLeftX) {
+        bx = 18;
+        by += 30;
+      }
+      ctx.fillStyle = bf.color;
+      ctx.strokeStyle = bf.border;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = bf.text;
+      ctx.fillText(bf.label, bx + 10, by + 12.5);
+      bx += w + 8;
+    }
   }
 
   // Live Feat Unlocked Ribbon (top-right below HUD, strictly clear of center boss bar!).
@@ -372,40 +376,87 @@ export function drawControlBar(ctx, state, muted) {
   ctx.fillText(windStr, STAGE.width - 18, cy, 240);
 }
 
+export function drawHeroRuleStrip(ctx, state) {
+  // Bold one-line 10-second rule hero banner right under the top HUD — readable at thumbnail scale!
+  if (!state.showRuleBanner && !(state.wave === 1 && state.elapsed < 10)) return;
+  if (state.boss) return;
+
+  ctx.save();
+  const partA = 'GRAZE CLOSE = x8';
+  const partSep = '  —  ';
+  const partB = 'SNAP THE STRING TO MULTI-SHEAR';
+  ctx.font = `900 22px ${UI_FONT}`;
+  const wA = ctx.measureText(partA).width;
+  const wSep = ctx.measureText(partSep).width;
+  const wB = ctx.measureText(partB).width;
+  const totalTextW = wA + wSep + wB;
+
+  const pillW = Math.ceil(totalTextW) + 52;
+  const pillH = 40;
+  const px = (STAGE.width - pillW) * 0.5;
+  const py = STAGE.hudHeight + 10;
+
+  ctx.fillStyle = 'rgba(10, 18, 34, 0.90)';
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.roundRect(px, py, pillW, pillH, 9);
+  ctx.fill();
+  ctx.stroke();
+
+  const textStartX = (STAGE.width - totalTextW) * 0.5;
+  const cy = py + pillH * 0.5 + 1;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = '#ffe052';
+  ctx.fillText(partA, textStartX, cy);
+  ctx.fillStyle = '#9db7d4';
+  ctx.fillText(partSep, textStartX + wA, cy);
+  ctx.fillStyle = '#fffdf4';
+  ctx.fillText(partB, textStartX + wA + wSep, cy);
+  ctx.restore();
+}
+
 export function drawShearBanner(ctx, state) {
   const sb = state.shearBanner;
   if (!sb) return;
   const alpha = Math.min(1, sb.ttl / Math.min(0.32, sb.maxTtl));
-  const cy = state.boss ? STAGE.hudHeight + 76 : STAGE.hudHeight + 56;
+  const hasHeroRule = Boolean(state.showRuleBanner || (state.wave === 1 && state.elapsed < 10)) && !state.boss;
+  const cy = sb.y || (state.boss ? STAGE.hudHeight + 84 : hasHeroRule ? STAGE.hudHeight + 86 : STAGE.hudHeight + 56);
+  const cx = sb.x || STAGE.width * 0.5;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   // Bold arcade headline!
-  ctx.font = `900 34px ${UI_FONT}`;
-  ctx.lineWidth = 7;
+  const headlineSize = sb.size || 38;
+  ctx.font = `900 ${headlineSize}px ${UI_FONT}`;
+  ctx.lineWidth = 8;
   ctx.strokeStyle = COLORS.ink;
-  ctx.strokeText(sb.headline, STAGE.width * 0.5, cy, 760);
+  ctx.strokeText(sb.headline, cx, cy, 780);
   ctx.fillStyle = sb.accent || COLORS.stringSnap;
-  ctx.fillText(sb.headline, STAGE.width * 0.5, cy, 760);
+  ctx.fillText(sb.headline, cx, cy, 780);
 
-  // Explicit risk-reward score math pill directly underneath!
-  ctx.font = `900 13px ${MONO_FONT}`;
-  const fw = Math.min(680, Math.ceil(ctx.measureText(sb.formula).width) + 28);
-  const fh = 24;
-  const fx = (STAGE.width - fw) * 0.5;
-  const fy = cy + 21;
-  ctx.fillStyle = 'rgba(20, 27, 38, 0.94)';
-  ctx.strokeStyle = sb.accent || COLORS.hudBrass;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.roundRect(fx, fy, fw, fh, 6);
-  ctx.fill();
-  ctx.stroke();
+  // Optional explicit risk-reward score math pill directly underneath!
+  if (sb.formula) {
+    ctx.font = `900 14px ${MONO_FONT}`;
+    const fw = Math.min(680, Math.ceil(ctx.measureText(sb.formula).width) + 28);
+    const fh = 25;
+    const fx = cx - fw * 0.5;
+    const fy = cy + 23;
+    ctx.fillStyle = 'rgba(14, 22, 36, 0.94)';
+    ctx.strokeStyle = sb.accent || COLORS.hudBrass;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(fx, fy, fw, fh, 6);
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.fillStyle = COLORS.parchment;
-  ctx.fillText(sb.formula, STAGE.width * 0.5, fy + fh * 0.5 + 0.5, fw - 18);
+    ctx.fillStyle = COLORS.parchment;
+    ctx.fillText(sb.formula, cx, fy + fh * 0.5 + 0.5, fw - 18);
+  }
   ctx.restore();
 }
 

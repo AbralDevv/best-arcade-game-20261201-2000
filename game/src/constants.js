@@ -122,6 +122,54 @@ export const ACT_PALETTES = [
   },
 ];
 
+// High-contrast dark indigo Storm Dusk & Twilight Squall woodblock palettes:
+// deep coastal dusk skies with glowing golden windows, luminous moon halo, and razor-bright foreground sprites.
+export const STORM_DUSK_PALETTE = {
+  name: 'STORM DUSK',
+  skyTop: '#091124',
+  skyMid: '#132340',
+  skyLow: '#253959',
+  sunColor: '#fff2c2',
+  sunHalo: 'rgba(255, 224, 134, 0.34)',
+  cloudFill: '#1d2f4a',
+  cloudShade: '#0f1b2e',
+  seaFar: '#12243a',
+  seaNear: '#091524',
+  harbourBack: '#141d2e',
+  harbourFront: '#382936',
+  roofAccent: '#221723',
+  lighthouseBody: '#ebe4d4',
+  lighthouseStripe: '#d43628',
+  parapetStone: '#1e212c',
+  parapetTrim: '#f0bc50',
+  ink: '#080b12',
+  isNight: true,
+  isDusk: true,
+};
+
+export const TWILIGHT_SQUALL_PALETTE = {
+  name: 'TWILIGHT SQUALL',
+  skyTop: '#10142a',
+  skyMid: '#202140',
+  skyLow: '#423149',
+  sunColor: '#ffe4a8',
+  sunHalo: 'rgba(255, 198, 112, 0.32)',
+  cloudFill: '#2a2847',
+  cloudShade: '#17172e',
+  seaFar: '#1a2038',
+  seaNear: '#0e1324',
+  harbourBack: '#1a1b2d',
+  harbourFront: '#3f2834',
+  roofAccent: '#261520',
+  lighthouseBody: '#ede4d2',
+  lighthouseStripe: '#d43628',
+  parapetStone: '#211f2c',
+  parapetTrim: '#f2be52',
+  ink: '#090a12',
+  isNight: true,
+  isDusk: true,
+};
+
 export const COLORS = {
   ink: '#191314',
   parchment: '#faf2df',

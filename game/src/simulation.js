@@ -98,6 +98,10 @@ export function createSimulation(rng) {
     deathCause: null,
     lastHitBanner: null,
     shearBanner: null,
+    paletteOverride: null,
+    showRuleBanner: false,
+    cleanShowcase: false,
+    hideBuffPills: false,
     stormSurge: createStormSurgeState(),
     kite: {
       x: STAGE.width * 0.5,
@@ -200,6 +204,10 @@ export function createSimulation(rng) {
     state.deathCause = null;
     state.lastHitBanner = null;
     state.shearBanner = null;
+    state.paletteOverride = null;
+    state.showRuleBanner = false;
+    state.cleanShowcase = false;
+    state.hideBuffPills = false;
     state.stormSurge = createStormSurgeState();
     state.enemies.length = 0;
     state.projectiles.length = 0;

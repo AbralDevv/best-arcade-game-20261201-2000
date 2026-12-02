@@ -1,8 +1,8 @@
-// Entry hand-in program for GLASS-STRING v2 (Node 22 standard library only).
+// Entry hand-in program for GLASS-STRING v3 (Node 22 standard library only).
 // Copies game/ and screenshots/ from beside this file into MAKEFUN_OUTPUT_DIR (or /output),
 // normalizes permissions best-effort (0755 dirs, 0644 files), validates screenshot gate rules,
 // and writes dossier.json via vendor/makefun-game.ts.
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -11,7 +11,15 @@ const REPO_ROOT = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_ROOT = process.env.MAKEFUN_OUTPUT_DIR || '/output';
 const SHOT_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 const DOSSIER_MAX_BYTES = 1572864;
-const REQUIRED_GAME_FILES = ['index.html', 'src/main.js', 'src/storm-surge.js'];
+const REQUIRED_GAME_FILES = [
+  'index.html',
+  'src/main.js',
+  'src/constants.js',
+  'src/renderer.js',
+  'src/hud.js',
+  'src/scenes.js',
+  'src/storm-surge.js',
+];
 
 const GATE_CAPS: DossierCaps = {
   text_max_bytes: 163840,
@@ -79,6 +87,21 @@ function copyDeliverableTrees(srcRoot: string, destRoot: string): void {
   }
 }
 
+function hasValidImageSignature(bytes: Buffer): boolean {
+  if (bytes.length < 8) return false;
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng =
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a;
+  return isJpeg || isPng;
+}
+
 function validateScreenshots(shotsDir: string): string[] {
   const names = readdirSync(shotsDir)
     .filter((name) => !name.startsWith('.'))
@@ -90,12 +113,17 @@ function validateScreenshots(shotsDir: string): string[] {
     if (!SHOT_NAME_PATTERN.test(name)) {
       throw new Error(`Invalid screenshot filename: ${name}`);
     }
-    const st = lstatSync(join(shotsDir, name));
+    const fullPath = join(shotsDir, name);
+    const st = lstatSync(fullPath);
     if (!st.isFile()) {
       throw new Error(`Screenshot entry is not a regular file: ${name}`);
     }
     if (st.size > GATE_CAPS.screenshots.max_bytes) {
       throw new Error(`Screenshot ${name} exceeds 256 KiB cap (${st.size} bytes).`);
+    }
+    const raw = readFileSync(fullPath);
+    if (!hasValidImageSignature(raw)) {
+      throw new Error(`Screenshot ${name} is neither PNG nor JPEG.`);
     }
   }
   return names;
